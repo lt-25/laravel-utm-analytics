@@ -1,26 +1,62 @@
-# Laravel UTM Analytics (`lt-25/laravel-utm-analytics`)
+<div align="center">
 
-Privacy-friendly, self-hosted UTM & lightweight analytics tracking for **Laravel 11 / 12 / 13** with an optional **Filament 4 / 5** dashboard plugin.
+# Laravel UTM Analytics
 
-Works seamlessly in **standard Laravel apps (without Filament)** and **Filament admin panels**.
+**Privacy-friendly, self-hosted UTM & lightweight web analytics for Laravel — with an optional Filament 4/5 Dashboard Plugin.**
+
+[![Latest Version on Packagist](https://img.shields.io/packagist/v/lt-25/laravel-utm-analytics.svg?style=flat-square)](https://packagist.org/packages/lt-25/laravel-utm-analytics)
+[![Total Downloads](https://img.shields.io/packagist/dt/lt-25/laravel-utm-analytics.svg?style=flat-square)](https://packagist.org/packages/lt-25/laravel-utm-analytics)
+[![Tests](https://img.shields.io/github/actions/workflow/status/lt-25/laravel-utm-analytics/tests.yml?branch=main&label=tests&style=flat-square)](https://github.com/lt-25/laravel-utm-analytics/actions)
+[![PHP Version](https://img.shields.io/packagist/php-v/lt-25/laravel-utm-analytics.svg?style=flat-square)](https://packagist.org/packages/lt-25/laravel-utm-analytics)
+[![License](https://img.shields.io/packagist/l/lt-25/laravel-utm-analytics.svg?style=flat-square)](LICENSE)
+
+*Track marketing campaigns (`utm_source`, `utm_medium`, `utm_campaign`), referrers, pages, devices, countries, and custom conversion goals directly inside your Laravel app — no GA4 bloat, no third-party cookies, zero latency impact.*
+
+</div>
+
+---
+
+## Why Laravel UTM Analytics?
+
+- **Works Everywhere:** Built for **Laravel 11, 12, and 13**. Use it in standard Laravel apps (Blade, Inertia, Livewire, APIs) OR plug in the built-in **Filament 4 / 5** analytics dashboard.
+- **Zero-Latency Tracking:** Hits are dispatched asynchronously via Laravel Queues (Horizon / Redis ready) with an optional synchronous mode.
+- **Privacy-Friendly by Design:** Counts unique visitors using a daily rotating SHA-256 hash (`IP + User-Agent + Date + APP_KEY`) — no raw IP addresses stored.
+- **Built-in Bot Filtering:** Automatically ignores search crawlers, headless browsers, and uptime monitors.
+- **First-Touch UTM Attribution:** Persists UTM parameters across the visitor's session so downstream conversion events stay attributed to the campaign that brought them in.
+
+---
 
 ## Features
 
-- Automatic UTM capture (`utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`)
-- Unique Visitors (privacy-safe daily rotating hash), Page Views, Sessions, Bounce Rate, Session Duration
-- Queue-backed recording (zero impact on page load times, Horizon compatible)
-- Built-in bot/crawler filtering & configurable excluded paths
-- Referrers, Top/Entry/Exit Pages, OS/Browser/Device & Country (`CF-IPCountry`) breakdowns
-- Custom conversion events (`UtmAnalytics::trackEvent(...)`) + optional tiny JS beacon for outbound clicks & duration
-- Optional **Filament 5 Plugin** (`UtmAnalyticsPlugin::make()`) with date range presets, KPI cards, trend chart, searchable UTM modal, and dark mode
+| Category | Included |
+| :--- | :--- |
+| **Core KPIs** | Unique Visitors, Page Views, Sessions, Bounce Rate, Avg. Session Duration (with period-over-period % change) |
+| **UTM Tracking** | `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content` + searchable breakdown with Visitors % |
+| **Content & Acquisition** | Top Pages, Entry Pages, Exit Pages, Referrer Domains (`Direct / None`, Google, Instagram, etc.) |
+| **Events & Goals** | Custom server-side conversion events (`UtmAnalytics::trackEvent()`) + optional JS beacon for Outbound Link Clicks & accurate duration |
+| **Tech & Geo** | OS, Browser, Device Type, Country (`CF-IPCountry` / `X-Country-Code`), and Weekday x Hour Heatmap |
+| **Filament 5 Dashboard** | Ready-to-use dark-mode dashboard with Date Range Presets (Past Hour, Today, Yesterday, 7/14/30d, MTD, Last Month, Custom) |
+| **Maintenance** | Built-in `utm-analytics:prune` Artisan command for scheduled data retention |
+
+---
+
+## Requirements
+
+- PHP `^8.3` or `^8.4`
+- Laravel `^11.0`, `^12.0`, or `^13.0`
+- *(Optional)* Filament `^4.0` or `^5.0` for the built-in admin dashboard plugin
+
+---
 
 ## Installation
+
+Install the package via Composer:
 
 ```bash
 composer require lt-25/laravel-utm-analytics
 ```
 
-Publish config and migrations:
+Publish the configuration and migration files, then run migrations:
 
 ```bash
 php artisan vendor:publish --tag="utm-analytics-config"
@@ -28,58 +64,145 @@ php artisan vendor:publish --tag="utm-analytics-migrations"
 php artisan migrate
 ```
 
-## Usage (Filament 5)
+That's it! The `TrackUtmVisit` middleware is automatically registered on the `web` middleware group and starts capturing visits immediately (while skipping admin panels, Livewire requests, API routes, and bots).
 
-Register the plugin in your `AdminPanelProvider.php`:
+---
+
+## Filament 4 / 5 Dashboard Setup
+
+If your application uses Filament, register `UtmAnalyticsPlugin` in your panel provider (e.g. `app/Providers/Filament/AdminPanelProvider.php`):
 
 ```php
+use Filament\Panel;
 use Lt25\UtmAnalytics\Filament\UtmAnalyticsPlugin;
 
 public function panel(Panel $panel): Panel
 {
     return $panel
+        // ...
         ->plugins([
             UtmAnalyticsPlugin::make()
                 ->navigationGroup('Analytics')
                 ->navigationLabel('UTM Analytics')
+                ->navigationIcon('heroicon-o-chart-bar')
                 ->navigationSort(10),
         ]);
 }
 ```
 
-## Usage (Standard Laravel — Without Filament)
+> **Filament Shield Compatible:** Run `php artisan shield:generate` to automatically generate permissions for `UtmAnalyticsDashboard`.
 
-Use the `UtmAnalytics` facade anywhere in your controllers, Livewire components, or API endpoints:
+---
+
+## Standard Laravel Usage (Without Filament)
+
+You don't need Filament to use this package. Query all analytics metrics or track custom conversion events from anywhere using the `UtmAnalytics` facade:
 
 ```php
 use Lt25\UtmAnalytics\Facades\UtmAnalytics;
 
-// Track custom conversion goals
-UtmAnalytics::trackEvent('job_applied', ['job_id' => $job->id]);
+// 1. Track custom conversion goals (automatically linked to the visitor's UTM session)
+UtmAnalytics::trackEvent('job_applied', [
+    'job_id' => $job->id,
+    'category' => 'engineering',
+]);
 
-// Query analytics data
-$overview = UtmAnalytics::getOverview('past_7_days');
+// 2. Query analytics data for your own Blade / Inertia / API dashboard
+$overview   = UtmAnalytics::getOverview('past_7_days');
+$timeSeries = UtmAnalytics::getTimeSeries('past_7_days');
 $utmSources = UtmAnalytics::getUtmBreakdown('past_30_days', 'utm_source');
-$topPages = UtmAnalytics::getPages('past_7_days', 'pages');
-$referrers = UtmAnalytics::getReferrers('past_7_days');
+$campaigns  = UtmAnalytics::getUtmBreakdown('past_30_days', 'utm_campaign', search: 'launch');
+$topPages   = UtmAnalytics::getPages('past_7_days', 'pages');
+$referrers  = UtmAnalytics::getReferrers('past_7_days');
+$events     = UtmAnalytics::getEvents('past_7_days');
+$osStats    = UtmAnalytics::getTechBreakdown('past_7_days', 'os');
+$countries  = UtmAnalytics::getTechBreakdown('past_7_days', 'country');
+$heatmap    = UtmAnalytics::getWeekdayHeatmap('past_30_days');
 ```
 
-## Optional JS Beacon (Outbound Clicks & Accurate Duration)
+### Supported Date Range Presets
 
-Include the lightweight Blade component before `</body>` in your layout:
+`past_hour`, `today`, `yesterday`, `month_to_date`, `last_month`, `past_7_days`, `past_14_days`, `past_30_days`, `past_quarter`, `past_half_year`, `past_year`, `all_time`, or pass a custom `DateRange::fromPreset('custom', '2026-12-01', '2026-12-09')`.
+
+---
+
+## Optional JS Beacon (Outbound Clicks & Session Duration)
+
+To track **Outbound Link Clicks** and accurate **Session Duration** when visitors leave a tab, include the lightweight (~1 KB) Blade component right before `</body>` in your layout:
 
 ```blade
 <x-utm-analytics::beacon-script />
 ```
 
-## Pruning Old Data
+---
 
-Schedule the built-in prune command in `routes/console.php`:
+## Configuration
+
+Key options in `config/utm-analytics.php`:
 
 ```php
+return [
+    'enabled' => env('UTM_ANALYTICS_ENABLED', true),
+    'table_prefix' => env('UTM_ANALYTICS_TABLE_PREFIX', 'utm_analytics_'),
+
+    'queue' => [
+        'enabled' => env('UTM_ANALYTICS_QUEUE_ENABLED', true),
+        'connection' => env('UTM_ANALYTICS_QUEUE_CONNECTION', null),
+        'name' => env('UTM_ANALYTICS_QUEUE_NAME', 'default'),
+    ],
+
+    'auto_register_middleware' => true,
+    'session_timeout_minutes' => 30,
+    'ignore_bots' => true,
+    'retention_days' => env('UTM_ANALYTICS_RETENTION_DAYS', 365),
+
+    'excluded_paths' => [
+        'admin', 'admin/*', 'filament/*', 'livewire/*',
+        'horizon', 'horizon/*', 'telescope/*', 'api/*',
+    ],
+];
+```
+
+---
+
+## Data Pruning
+
+Schedule the built-in prune command in `routes/console.php` to automatically clean up records older than `retention_days`:
+
+```php
+use Illuminate\Support\Facades\Schedule;
+
 Schedule::command('utm-analytics:prune')->daily();
 ```
 
+Or run manually with a custom day override:
+
+```bash
+php artisan utm-analytics:prune --days=90
+```
+
+---
+
+## Testing
+
+```bash
+composer test
+```
+
+Format code with Laravel Pint:
+
+```bash
+composer format
+```
+
+---
+
+## Contributing
+
+Contributions, issues, and feature requests are welcome! Feel free to open an issue or submit a pull request.
+
+If you find this package useful, please consider giving it a star on GitHub!
+
 ## License
 
-MIT
+The MIT License (MIT). Please see [LICENSE](LICENSE) for more information.

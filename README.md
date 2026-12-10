@@ -32,10 +32,10 @@
 | :--- | :--- |
 | **Core KPIs** | Unique Visitors, Page Views, Sessions, Bounce Rate, Avg. Session Duration (with period-over-period % change) |
 | **UTM Tracking** | `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content` + searchable breakdown with Visitors % |
-| **Content & Acquisition** | Top Pages, Entry Pages, Exit Pages, Referrer Domains (`Direct / None`, Google, Instagram, etc.) |
+| **Content & Acquisition** | Pages, Entry, Exit, Hostname, Referrers, and **Acquisition Channels** (Paid, Email, Social, Organic Search, Referral, Campaign, Direct) |
 | **Events & Goals** | Custom server-side conversion events (`UtmAnalytics::trackEvent()`) + optional JS beacon for Outbound Link Clicks & accurate duration |
-| **Tech & Geo** | OS, Browser, Device Type, Country (`CF-IPCountry` / `X-Country-Code`), and Weekday x Hour Heatmap |
-| **Filament 5 Dashboard** | Ready-to-use dark-mode dashboard with Date Range Presets (Past Hour, Today, Yesterday, 7/14/30d, MTD, Last Month, Custom) |
+| **Tech & Geo** | OS, Browsers, Platforms (device type), **Screen resolutions**, Countries, **Languages**, and a Weekday x Hour Heatmap |
+| **Filament 4 / 5 Dashboard** | Widget-based dashboard with date-range filters, line/bar traffic chart, expandable UTM breakdown with search, and **CSV export** |
 | **Maintenance** | Built-in `utm-analytics:prune` Artisan command for scheduled data retention |
 
 ---
@@ -70,6 +70,8 @@ That's it! The `TrackUtmVisit` middleware is automatically registered on the `we
 
 ## Filament 4 / 5 Dashboard Setup
 
+The dashboard is built from Filament widgets and works with **Filament 4 and 5**.
+
 If your application uses Filament, register `UtmAnalyticsPlugin` in your panel provider (e.g. `app/Providers/Filament/AdminPanelProvider.php`):
 
 ```php
@@ -92,7 +94,24 @@ public function panel(Panel $panel): Panel
 
 > **Zero-Config Styling:** The dashboard ships with self-contained light & dark mode CSS — no custom Filament theme or Tailwind `@source` setup required.
 >
-> **Filament Shield Compatible:** Run `php artisan shield:generate` to automatically generate permissions for `UtmAnalyticsDashboard`.
+### What's on the dashboard
+
+| Card | Sub-menus |
+| :--- | :--- |
+| Traffic stats & trend | KPI cards with period comparison; **Line / Bar** toggle on the trend chart |
+| UTM attribution | Sources, Mediums, Campaigns, with an **Expand** modal and search |
+| Events & conversion goals | Custom events and outbound link clicks |
+| Pages | Pages, Entry, Exit, Hostname |
+| Acquisition | Referrers, Channels |
+| Technology | OS, Browsers, Platforms, Screens |
+| Geography & language | Countries, Languages |
+| Weekdays x hour | Heatmap of unique visitors by weekday and hour |
+
+Use the **Export CSV** header action to download any dataset (overview, UTM values, pages, channels, tech, heatmap, and more) for the selected date range. Exports are UTF-8 with a BOM so they open cleanly in Excel, and text cells starting with `=`, `+`, `-` or `@` are escaped to prevent spreadsheet formula injection.
+
+> **Screens** and **Languages** come from the browser. Languages come from the `Accept-Language` header on every visit. Screen sizes are sent by the optional beacon (`<x-utm-analytics::beacon-script />`), so include it to get screen data.
+
+> **Filament Shield Compatible:** Run `php artisan shield:generate` to automatically generate permissions for `UtmAnalyticsDashboard`. To restrict CSV export to specific roles, set `UTM_ANALYTICS_EXPORT_ABILITY` (for example `export_utm_analytics`) or the `export.ability` config value.
 
 ---
 
@@ -114,11 +133,11 @@ $overview   = UtmAnalytics::getOverview('past_7_days');
 $timeSeries = UtmAnalytics::getTimeSeries('past_7_days');
 $utmSources = UtmAnalytics::getUtmBreakdown('past_30_days', 'utm_source');
 $campaigns  = UtmAnalytics::getUtmBreakdown('past_30_days', 'utm_campaign', search: 'launch');
-$topPages   = UtmAnalytics::getPages('past_7_days', 'pages');
+$topPages   = UtmAnalytics::getPages('past_7_days', 'pages');  // also: 'entry', 'exit', 'hostname'
 $referrers  = UtmAnalytics::getReferrers('past_7_days');
+$channels   = UtmAnalytics::getChannels('past_30_days');
 $events     = UtmAnalytics::getEvents('past_7_days');
-$osStats    = UtmAnalytics::getTechBreakdown('past_7_days', 'os');
-$countries  = UtmAnalytics::getTechBreakdown('past_7_days', 'country');
+$osStats    = UtmAnalytics::getTechBreakdown('past_7_days', 'os');  // also: 'browser', 'device', 'screen_resolution', 'country', 'language'
 $heatmap    = UtmAnalytics::getWeekdayHeatmap('past_30_days');
 ```
 
@@ -135,6 +154,8 @@ To track **Outbound Link Clicks** and accurate **Session Duration** when visitor
 ```blade
 <x-utm-analytics::beacon-script />
 ```
+
+The beacon also sends the visitor's screen size (for the **Screens** breakdown). Tracking without the beacon still works. Only the screen data is missing.
 
 ---
 
@@ -162,8 +183,60 @@ return [
         'admin', 'admin/*', 'filament/*', 'livewire/*',
         'horizon', 'horizon/*', 'telescope/*', 'api/*',
     ],
+
+    // Rules for the "Channels" breakdown (Paid, Email, Social, Organic Search, Referral, Campaign, Direct).
+    // Edit these lists to match the mediums and referrer domains you use.
+    'channels' => [
+        'paid_mediums' => ['cpc', 'ppc', 'paid', 'paidsearch', 'paid_social', 'display', 'banner', 'retargeting'],
+        'email_mediums' => ['email', 'e-mail', 'newsletter', 'mail'],
+        'social_mediums' => ['social', 'social_media', 'whatsapp', 'telegram', 'facebook', 'instagram', 'linkedin'],
+        'organic_mediums' => ['organic'],
+        'social_domains' => ['facebook.com', 'instagram.com', 't.co', 'x.com', 'linkedin.com', 'youtube.com'],
+        'search_domains' => ['google.*', 'bing.com', 'duckduckgo.com', 'yahoo.*'],
+    ],
+
+    // CSV export from the Filament dashboard.
+    'export' => [
+        'enabled' => env('UTM_ANALYTICS_EXPORT_ENABLED', true),
+        'ability' => env('UTM_ANALYTICS_EXPORT_ABILITY', null), // Optional Gate ability, e.g. "export_utm_analytics"
+    ],
 ];
 ```
+
+> The full published file includes more options (`cookie_name`, `beacon_path`, `cache_ttl`, and so on). Check the published `config/utm-analytics.php` for the complete list.
+
+### Channels with `getChannels()`
+
+```php
+UtmAnalytics::getChannels('past_30_days');
+// [['label' => 'Organic Search', 'visitors' => 420], ['label' => 'Paid', 'visitors' => 130], ...]
+```
+
+---
+
+## Upgrading
+
+### From v1.0.x to v1.1.0
+
+v1.1.0 adds two columns to the sessions table (`screen_resolution` and `language`). Fresh installs get them automatically. Existing installs need to publish and run the new migration:
+
+```bash
+composer update lt-25/laravel-utm-analytics
+php artisan vendor:publish --tag="utm-analytics-migrations"
+php artisan migrate
+```
+
+`vendor:publish` only copies migrations that aren't already in your app, so running it again is safe and won't duplicate anything.
+
+If you have published the old dashboard Blade views (`resources/views/vendor/utm-analytics/...`), delete them. The dashboard now uses Filament widgets, and the published views are no longer used.
+
+Optional: publish the updated config to get the new `channels` and `export` options:
+
+```bash
+php artisan vendor:publish --tag="utm-analytics-config"
+```
+
+If you don't re-publish, the package uses its built-in defaults for these options.
 
 ---
 

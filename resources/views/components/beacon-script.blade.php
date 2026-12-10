@@ -4,9 +4,15 @@
     var endpoint = @json(route('utm-analytics.collect'));
     var csrf = @json(csrf_token());
     var startedAt = Date.now();
+    var screenSize = (window.screen && window.screen.width && window.screen.height)
+        ? window.screen.width + 'x' + window.screen.height
+        : null;
 
     function send(payload) {
         payload._token = csrf;
+        if (screenSize) {
+            payload.screen = screenSize;
+        }
         var blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
         if (navigator.sendBeacon) {
             navigator.sendBeacon(endpoint, blob);

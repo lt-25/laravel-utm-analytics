@@ -37,6 +37,22 @@ class DateRange
         };
     }
 
+    /**
+     * Builds a range from Filament page filters (`preset`, `customStart`, `customEnd`).
+     *
+     * @param  array<string, mixed>|null  $filters
+     */
+    public static function fromFilters(?array $filters): self
+    {
+        $filters ??= [];
+
+        return self::fromPreset(
+            (string) ($filters['preset'] ?? 'past_7_days'),
+            isset($filters['customStart']) && $filters['customStart'] !== '' ? (string) $filters['customStart'] : null,
+            isset($filters['customEnd']) && $filters['customEnd'] !== '' ? (string) $filters['customEnd'] : null,
+        );
+    }
+
     public function previousPeriod(): self
     {
         $diffSeconds = max(1, (int) $this->start->diffInSeconds($this->end));

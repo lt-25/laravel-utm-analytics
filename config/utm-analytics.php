@@ -98,4 +98,48 @@ return [
     */
     'cache_ttl' => env('UTM_ANALYTICS_CACHE_TTL', 60),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Acquisition Channel Rules
+    |--------------------------------------------------------------------------
+    |
+    | Used by the "Channels" breakdown. A visit is classified in this order:
+    | paid -> email -> social -> organic search -> referral -> campaign -> direct.
+    | Domains support a trailing wildcard, e.g. "google.*" matches google.co.in.
+    | All values are compared case-insensitively.
+    |
+    */
+    'channels' => [
+        'paid_mediums' => ['cpc', 'ppc', 'paid', 'paidsearch', 'paid_search', 'paid_social', 'paidsocial', 'display', 'banner', 'retargeting'],
+        'email_mediums' => ['email', 'e-mail', 'newsletter', 'mail'],
+        'social_mediums' => [
+            'social', 'social_media', 'social-media', 'social_network', 'social-network', 'sm',
+            'whatsapp', 'telegram', 'facebook', 'instagram', 'linkedin', 'twitter', 'youtube', 'tiktok',
+        ],
+        'organic_mediums' => ['organic'],
+        'social_domains' => [
+            'facebook.com', 'm.facebook.com', 'l.facebook.com', 'instagram.com', 'l.instagram.com',
+            't.co', 'twitter.com', 'x.com', 'linkedin.com', 'lnkd.in', 'youtube.com', 'youtu.be',
+            'reddit.com', 'pinterest.com', 'tiktok.com', 'threads.net', 'whatsapp.com', 'wa.me',
+        ],
+        'search_domains' => [
+            'google.*', 'bing.com', 'duckduckgo.com', 'yahoo.*', 'baidu.com', 'yandex.*', 'ecosia.org', 'search.brave.com',
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | CSV Export (Filament Dashboard)
+    |--------------------------------------------------------------------------
+    |
+    | 'ability' is an optional Gate ability (e.g. Filament Shield's
+    | "export_utm_analytics"). When null, anyone who can open the dashboard
+    | can export it.
+    |
+    */
+    'export' => [
+        'enabled' => env('UTM_ANALYTICS_EXPORT_ENABLED', true),
+        'ability' => env('UTM_ANALYTICS_EXPORT_ABILITY', null),
+    ],
+
 ];

@@ -85,6 +85,14 @@ class UtmAnalyticsManager
     }
 
     /**
+     * @return Collection<int, array{label: string, visitors: int}>
+     */
+    public function getChannels(DateRange|string $range = 'past_7_days', int $limit = 10): Collection
+    {
+        return $this->queryService->getChannels($this->resolveRange($range), $limit);
+    }
+
+    /**
      * @return Collection<int, array{label: string, count: int}>
      */
     public function getEvents(DateRange|string $range = 'past_7_days', int $limit = 10): Collection

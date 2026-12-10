@@ -25,6 +25,12 @@ class BeaconController extends Controller
 
         $type = (string) $request->input('type', 'event');
 
+        $screen = $this->sanitizeScreen($request->input('screen'));
+
+        if ($session !== null && $screen !== null && $session->screen_resolution === null) {
+            $session->update(['screen_resolution' => $screen]);
+        }
+
         if ($type === 'duration' && $session !== null) {
             $seconds = max(0, min(86400, (int) $request->input('duration_seconds', 0)));
 
@@ -52,5 +58,17 @@ class BeaconController extends Controller
         }
 
         return response()->noContent();
+    }
+
+    /**
+     * Accepts only "WIDTHxHEIGHT" strings such as "1920x1080".
+     */
+    protected function sanitizeScreen(mixed $value): ?string
+    {
+        if (! is_string($value) || ! preg_match('/^\d{3,5}x\d{3,5}$/', $value)) {
+            return null;
+        }
+
+        return $value;
     }
 }

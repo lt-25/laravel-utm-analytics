@@ -4,6 +4,8 @@ namespace Lt25\UtmAnalytics\Filament;
 
 use Filament\Contracts\Plugin;
 use Filament\Panel;
+use Filament\Support\Facades\FilamentView;
+use Filament\View\PanelsRenderHook;
 use Lt25\UtmAnalytics\Filament\Pages\UtmAnalyticsDashboard;
 
 class UtmAnalyticsPlugin implements Plugin
@@ -41,7 +43,16 @@ class UtmAnalyticsPlugin implements Plugin
         ]);
     }
 
-    public function boot(Panel $panel): void {}
+    public function boot(Panel $panel): void
+    {
+        // Self-contained dashboard styles. Injected only on the analytics page, so the
+        // host app's Tailwind/theme build does not need to scan this package.
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::HEAD_END,
+            fn () => view('utm-analytics::filament.partials.styles'),
+            scopes: UtmAnalyticsDashboard::class,
+        );
+    }
 
     public function navigationGroup(?string $group): static
     {

@@ -43,13 +43,52 @@ class UtmAnalyticsServiceProvider extends ServiceProvider
                 __DIR__.'/../config/utm-analytics.php' => config_path('utm-analytics.php'),
             ], 'utm-analytics-config');
 
-            $this->publishes([
-                __DIR__.'/../database/migrations/create_utm_analytics_tables.php.stub' => database_path('migrations/'.date('Y_m_d_His').'_create_utm_analytics_tables.php'),
-            ], 'utm-analytics-migrations');
+            $this->publishes($this->missingMigrationPaths(), 'utm-analytics-migrations');
 
             $this->publishes([
                 __DIR__.'/../resources/views' => resource_path('views/vendor/utm-analytics'),
             ], 'utm-analytics-views');
         }
+    }
+
+    /**
+     * Migration stubs shipped with the package, keyed by stub path with their migration names.
+     *
+     * Order matters: the table is created first, then columns are added in later releases.
+     *
+     * @return array<string, string>
+     */
+    protected function migrationStubs(): array
+    {
+        return [
+            __DIR__.'/../database/migrations/create_utm_analytics_tables.php.stub' => 'create_utm_analytics_tables',
+            __DIR__.'/../database/migrations/add_screen_and_language_to_utm_analytics_sessions.php.stub' => 'add_screen_and_language_to_utm_analytics_sessions',
+        ];
+    }
+
+    /**
+     * Only publish migrations that are not already in the application, so
+     * `vendor:publish --tag=utm-analytics-migrations` is safe to re-run after upgrading.
+     *
+     * @return array<string, string>
+     */
+    protected function missingMigrationPaths(): array
+    {
+        $paths = [];
+        $offset = 0;
+
+        foreach ($this->migrationStubs() as $stub => $name) {
+            $existing = glob(database_path('migrations/*_'.$name.'.php')) ?: [];
+
+            if ($existing !== []) {
+                continue;
+            }
+
+            // Offset each timestamp by one second so fresh installs keep the stub order.
+            $timestamp = date('Y_m_d_His', time() + $offset++);
+            $paths[$stub] = database_path('migrations/'.$timestamp.'_'.$name.'.php');
+        }
+
+        return $paths;
     }
 }

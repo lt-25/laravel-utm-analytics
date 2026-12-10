@@ -15,6 +15,7 @@ use Lt25\UtmAnalytics\UtmAnalyticsManager;
  * @method static Collection<int, array{label: string, visitors: int, percentage: float}> getUtmBreakdown(DateRange|string $range = 'past_7_days', string $dimension = 'utm_source', ?string $search = null, int $limit = 15)
  * @method static Collection<int, array{label: string, count: int}> getPages(DateRange|string $range = 'past_7_days', string $type = 'pages', int $limit = 10)
  * @method static Collection<int, array{label: string, visitors: int}> getReferrers(DateRange|string $range = 'past_7_days', int $limit = 10)
+ * @method static Collection<int, array{label: string, visitors: int}> getChannels(DateRange|string $range = 'past_7_days', int $limit = 10)
  * @method static Collection<int, array{label: string, count: int}> getEvents(DateRange|string $range = 'past_7_days', int $limit = 10)
  * @method static Collection<int, array{label: string, visitors: int}> getTechBreakdown(DateRange|string $range = 'past_7_days', string $dimension = 'os', int $limit = 10)
  * @method static array<int, array<int, int>> getWeekdayHeatmap(DateRange|string $range = 'past_7_days')

@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Lt25\UtmAnalytics\Models\AnalyticsEvent;
 use Lt25\UtmAnalytics\Models\AnalyticsPageView;
 use Lt25\UtmAnalytics\Models\AnalyticsSession;
+use Lt25\UtmAnalytics\Support\ChannelClassifier;
 use Lt25\UtmAnalytics\Support\DateRange;
 
 class AnalyticsQueryService
@@ -153,6 +154,20 @@ class AnalyticsQueryService
      */
     public function getPages(DateRange $range, string $type = 'pages', int $limit = 10): Collection
     {
+        if ($type === 'hostname') {
+            return AnalyticsSession::query()
+                ->whereBetween('started_at', [$range->start, $range->end])
+                ->select([
+                    DB::raw("COALESCE(NULLIF(hostname, ''), 'Unknown') as label"),
+                    DB::raw('COUNT(DISTINCT visitor_hash) as count'),
+                ])
+                ->groupBy('label')
+                ->orderByDesc('count')
+                ->limit($limit)
+                ->get()
+                ->map(fn ($row): array => ['label' => (string) $row->label, 'count' => (int) $row->count]);
+        }
+
         if ($type === 'entry') {
             return AnalyticsSession::query()
                 ->whereBetween('started_at', [$range->start, $range->end])
@@ -220,11 +235,31 @@ class AnalyticsQueryService
     }
 
     /**
+     * Acquisition channels (Paid, Email, Social, Organic Search, Referral, Campaign, Direct).
+     *
+     * @return Collection<int, array{label: string, visitors: int}>
+     */
+    public function getChannels(DateRange $range, int $limit = 10): Collection
+    {
+        [$channelSql, $bindings] = ChannelClassifier::sql();
+
+        return AnalyticsSession::query()
+            ->whereBetween('started_at', [$range->start, $range->end])
+            ->selectRaw("({$channelSql}) as label, COUNT(DISTINCT visitor_hash) as visitors", $bindings)
+            ->groupBy('label')
+            ->orderByDesc('visitors')
+            ->limit($limit)
+            ->get()
+            ->map(fn ($row): array => ['label' => (string) $row->label, 'visitors' => (int) $row->visitors]);
+    }
+
+    /**
      * @return Collection<int, array{label: string, visitors: int}>
      */
     public function getTechBreakdown(DateRange $range, string $dimension = 'os', int $limit = 10): Collection
     {
-        $column = in_array($dimension, ['os', 'browser', 'device', 'country'], true) ? $dimension : 'os';
+        $allowed = ['os', 'browser', 'device', 'country', 'screen_resolution', 'language'];
+        $column = in_array($dimension, $allowed, true) ? $dimension : 'os';
 
         return AnalyticsSession::query()
             ->whereBetween('started_at', [$range->start, $range->end])

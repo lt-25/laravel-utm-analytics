@@ -49,6 +49,7 @@ class TrackUtmVisit
             'os' => $parsedUa['os'],
             'browser' => $parsedUa['browser'],
             'device' => $parsedUa['device'],
+            'language' => $this->detectLanguage($request),
             'occurred_at' => now()->toIso8601String(),
         ];
 
@@ -137,6 +138,33 @@ class TrackUtmVisit
         }
 
         return strtoupper($country);
+    }
+
+    /**
+     * Returns the browser's primary preferred language (e.g. "en-US"), or null when missing or malformed.
+     */
+    protected function detectLanguage(Request $request): ?string
+    {
+        $header = (string) $request->headers->get('Accept-Language', '');
+
+        if (trim($header) === '') {
+            return null;
+        }
+
+        $primary = trim(explode(';', explode(',', $header)[0])[0]);
+
+        if (! preg_match('/^[a-zA-Z]{2,8}(-[a-zA-Z0-9]{1,8})*$/', $primary)) {
+            return null;
+        }
+
+        $parts = explode('-', $primary);
+        $normalized = [strtolower($parts[0])];
+
+        foreach (array_slice($parts, 1) as $part) {
+            $normalized[] = strlen($part) === 2 ? strtoupper($part) : ucfirst(strtolower($part));
+        }
+
+        return Str::limit(implode('-', $normalized), 35, '');
     }
 
     protected function cleanParam(mixed $value): ?string

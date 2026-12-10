@@ -51,6 +51,7 @@ class RecordAnalyticsHitJob implements ShouldQueue
                 'os' => $this->payload['os'] ?? 'Unknown',
                 'browser' => $this->payload['browser'] ?? 'Unknown',
                 'device' => $this->payload['device'] ?? 'Unknown',
+                'language' => $this->payload['language'] ?? null,
                 'page_views_count' => 1,
                 'duration_seconds' => 0,
                 'started_at' => $occurredAt,
@@ -68,6 +69,10 @@ class RecordAnalyticsHitJob implements ShouldQueue
                 'duration_seconds' => $duration,
                 'ended_at' => $occurredAt,
             ];
+
+            if ($session->language === null && ! empty($this->payload['language'])) {
+                $updates['language'] = $this->payload['language'];
+            }
 
             if ($session->utm_source === null && ! empty($this->payload['utm_source'])) {
                 $updates['utm_source'] = $this->payload['utm_source'];

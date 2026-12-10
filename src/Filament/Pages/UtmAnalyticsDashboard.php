@@ -3,31 +3,34 @@
 namespace Lt25\UtmAnalytics\Filament\Pages;
 
 use BackedEnum;
-use Filament\Pages\Page;
+use Filament\Actions\Action;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Pages\Dashboard;
+use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Schema;
+use Illuminate\Contracts\Support\Htmlable;
 use Lt25\UtmAnalytics\Filament\UtmAnalyticsPlugin;
-use Lt25\UtmAnalytics\Services\AnalyticsQueryService;
+use Lt25\UtmAnalytics\Filament\Widgets\EventsConversionsWidget;
+use Lt25\UtmAnalytics\Filament\Widgets\GeoWidget;
+use Lt25\UtmAnalytics\Filament\Widgets\PagesWidget;
+use Lt25\UtmAnalytics\Filament\Widgets\ReferrersWidget;
+use Lt25\UtmAnalytics\Filament\Widgets\TechWidget;
+use Lt25\UtmAnalytics\Filament\Widgets\TrafficChartWidget;
+use Lt25\UtmAnalytics\Filament\Widgets\TrafficStatsWidget;
+use Lt25\UtmAnalytics\Filament\Widgets\UtmBreakdownWidget;
+use Lt25\UtmAnalytics\Filament\Widgets\WeekdaysHeatmapWidget;
+use Lt25\UtmAnalytics\Services\AnalyticsExporter;
 use Lt25\UtmAnalytics\Support\DateRange;
 use UnitEnum;
 
-class UtmAnalyticsDashboard extends Page
+class UtmAnalyticsDashboard extends Dashboard
 {
-    protected string $view = 'utm-analytics::filament.pages.utm-analytics-dashboard';
+    use HasFiltersForm;
 
-    public string $preset = 'past_7_days';
-
-    public ?string $customStart = null;
-
-    public ?string $customEnd = null;
-
-    public string $utmTab = 'utm_source';
-
-    public string $utmSearch = '';
-
-    public bool $showUtmModal = false;
-
-    public string $pagesTab = 'pages';
-
-    public string $techTab = 'os';
+    /** Keeps the original URL (`/utm-analytics-dashboard`) so existing bookmarks still work. */
+    protected static string $routePath = '/utm-analytics-dashboard';
 
     public static function getNavigationGroup(): string|UnitEnum|null
     {
@@ -49,50 +52,100 @@ class UtmAnalyticsDashboard extends Page
         return UtmAnalyticsPlugin::get()->getNavigationIcon();
     }
 
-    public function getTitle(): string
+    public function getTitle(): string|Htmlable
     {
         return UtmAnalyticsPlugin::get()->getNavigationLabel();
     }
 
-    public function getDateRange(): DateRange
+    /**
+     * @return int|array<string, int>
+     */
+    public function getColumns(): int|array
     {
-        return DateRange::fromPreset($this->preset, $this->customStart, $this->customEnd);
+        return ['default' => 1, 'lg' => 2];
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<class-string>
      */
-    protected function getViewData(): array
+    public function getWidgets(): array
     {
-        $service = app(AnalyticsQueryService::class);
-        $range = $this->getDateRange();
-
         return [
-            'presets' => DateRange::presets(),
-            'overview' => $service->getOverview($range),
-            'timeSeries' => $service->getTimeSeries($range),
-            'utmRows' => $service->getUtmBreakdown($range, $this->utmTab, null, 10),
-            'utmModalRows' => $this->showUtmModal
-                ? $service->getUtmBreakdown($range, $this->utmTab, $this->utmSearch, 100)
-                : collect(),
-            'pages' => $service->getPages($range, $this->pagesTab, 10),
-            'referrers' => $service->getReferrers($range, 10),
-            'events' => $service->getEvents($range, 10),
-            'countries' => $service->getTechBreakdown($range, 'country', 10),
-            'techRows' => $service->getTechBreakdown($range, $this->techTab, 10),
-            'heatmap' => $service->getWeekdayHeatmap($range),
+            TrafficStatsWidget::class,
+            TrafficChartWidget::class,
+            UtmBreakdownWidget::class,
+            EventsConversionsWidget::class,
+            PagesWidget::class,
+            ReferrersWidget::class,
+            TechWidget::class,
+            GeoWidget::class,
+            WeekdaysHeatmapWidget::class,
         ];
     }
 
-    public function formatDuration(int $seconds): string
+    public function filtersForm(Schema $schema): Schema
     {
-        $minutes = intdiv($seconds, 60);
-        $remaining = $seconds % 60;
+        return $schema->components([
+            Select::make('preset')
+                ->label('Date range')
+                ->options(DateRange::presets())
+                ->default('past_7_days')
+                ->native(false)
+                ->live(),
+            DatePicker::make('customStart')
+                ->label('Start date')
+                ->visible(fn (Get $get): bool => $get('preset') === 'custom')
+                ->live(),
+            DatePicker::make('customEnd')
+                ->label('End date')
+                ->visible(fn (Get $get): bool => $get('preset') === 'custom')
+                ->live(),
+        ]);
+    }
 
-        if ($minutes === 0) {
-            return "{$remaining}s";
+    public function getAnalyticsRange(): DateRange
+    {
+        return DateRange::fromFilters($this->filters);
+    }
+
+    /**
+     * @return array<int, Action>
+     */
+    protected function getHeaderActions(): array
+    {
+        if (! config('utm-analytics.export.enabled', true)) {
+            return [];
         }
 
-        return "{$minutes}m {$remaining}s";
+        return [
+            Action::make('exportCsv')
+                ->label('Export CSV')
+                ->icon('heroicon-o-arrow-down-tray')
+                ->color('gray')
+                ->visible(fn (): bool => $this->canExportAnalytics())
+                ->schema([
+                    Select::make('dataset')
+                        ->label('Dataset')
+                        ->options(AnalyticsExporter::datasets())
+                        ->default('overview')
+                        ->required()
+                        ->native(false),
+                ])
+                ->action(fn (array $data) => app(AnalyticsExporter::class)->stream(
+                    $this->getAnalyticsRange(),
+                    (string) $data['dataset'],
+                )),
+        ];
+    }
+
+    protected function canExportAnalytics(): bool
+    {
+        $ability = config('utm-analytics.export.ability');
+
+        if (blank($ability)) {
+            return true;
+        }
+
+        return (bool) auth()->user()?->can($ability);
     }
 }

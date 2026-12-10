@@ -1,15 +1,29 @@
 @if (config('utm-analytics.enabled', true))
-<script>
+<script data-navigate-once>
 (function () {
+    // Livewire's wire:navigate re-runs <body> scripts on every navigation.
+    // Initialise once so click and visibility listeners are not stacked.
+    if (window.__utmAnalyticsBeacon) {
+        return;
+    }
+    window.__utmAnalyticsBeacon = true;
+
     var endpoint = @json(route('utm-analytics.collect'));
-    var csrf = @json(csrf_token());
+    var fallbackToken = @json(csrf_token());
     var startedAt = Date.now();
     var screenSize = (window.screen && window.screen.width && window.screen.height)
         ? window.screen.width + 'x' + window.screen.height
         : null;
 
+    // Read the token at send time. wire:navigate refreshes the csrf-token <meta>
+    // tag, and login regenerates the token, so the value captured at render time can go stale.
+    function csrfToken() {
+        var meta = document.querySelector('meta[name="csrf-token"]');
+        return meta ? meta.getAttribute('content') : fallbackToken;
+    }
+
     function send(payload) {
-        payload._token = csrf;
+        payload._token = csrfToken();
         if (screenSize) {
             payload.screen = screenSize;
         }

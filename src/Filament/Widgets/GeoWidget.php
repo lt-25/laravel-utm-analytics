@@ -24,7 +24,7 @@ class GeoWidget extends AnalyticsWidget
         return [
             'tabs' => self::TABS,
             'activeTab' => $tab,
-            'rows' => $this->rankedRows($this->queries()->getTechBreakdown($this->range(), $tab, 10), 'visitors'),
+            'rows' => $this->rankedRows($this->queries()->getTechBreakdown($this->range(), $tab, 10, $this->filter()), 'visitors'),
         ];
     }
 }

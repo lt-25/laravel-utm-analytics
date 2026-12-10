@@ -6,6 +6,7 @@ use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Lt25\UtmAnalytics\Services\AnalyticsQueryService;
+use Lt25\UtmAnalytics\Support\AnalyticsFilter;
 use Lt25\UtmAnalytics\Support\DateRange;
 
 class TrafficStatsWidget extends StatsOverviewWidget
@@ -15,11 +16,17 @@ class TrafficStatsWidget extends StatsOverviewWidget
     protected function getStats(): array
     {
         $range = DateRange::fromFilters($this->pageFilters);
+        $filter = AnalyticsFilter::fromArray($this->pageFilters);
         $queries = app(AnalyticsQueryService::class);
-        $overview = $queries->getOverview($range);
-        $series = $queries->getTimeSeries($range);
+        $overview = $queries->getOverview($range, $filter);
+        $series = $queries->getTimeSeries($range, $filter);
+        $activeNow = $queries->getActiveVisitors(30, $filter);
 
         return [
+            Stat::make('Active Now', number_format($activeNow))
+                ->description('Visitors in last 30 min')
+                ->descriptionIcon('heroicon-m-signal')
+                ->descriptionColor($activeNow > 0 ? 'success' : 'gray'),
             $this->metric('Unique Visitors', number_format($overview['unique_visitors']), $overview['unique_visitors_change'])
                 ->chart($series['visitors']),
             $this->metric('Page Views', number_format($overview['page_views']), $overview['page_views_change'])

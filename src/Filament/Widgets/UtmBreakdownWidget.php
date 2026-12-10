@@ -30,9 +30,9 @@ class UtmBreakdownWidget extends AnalyticsWidget
         return [
             'tabs' => self::TABS,
             'activeTab' => $tab,
-            'rows' => $this->rankedRows($this->queries()->getUtmBreakdown($range, $tab, null, 10), 'visitors', 'percentage'),
+            'rows' => $this->rankedRows($this->queries()->getUtmBreakdown($range, $tab, null, 10, $this->filter()), 'visitors', 'percentage'),
             'modalRows' => $this->showModal
-                ? $this->rankedRows($this->queries()->getUtmBreakdown($range, $tab, $this->utmSearch, 100), 'visitors', 'percentage')
+                ? $this->rankedRows($this->queries()->getUtmBreakdown($range, $tab, $this->utmSearch, 100, $this->filter()), 'visitors', 'percentage')
                 : [],
             'modalTitle' => 'UTM '.self::TABS[$tab].' breakdown',
         ];

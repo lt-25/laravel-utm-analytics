@@ -26,7 +26,7 @@ class PagesWidget extends AnalyticsWidget
         return [
             'tabs' => self::TABS,
             'activeTab' => $tab,
-            'rows' => $this->rankedRows($this->queries()->getPages($this->range(), $tab, 10), 'count'),
+            'rows' => $this->rankedRows($this->queries()->getPages($this->range(), $tab, 10, $this->filter()), 'count'),
         ];
     }
 }

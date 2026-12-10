@@ -22,6 +22,8 @@ use Lt25\UtmAnalytics\Filament\Widgets\TrafficStatsWidget;
 use Lt25\UtmAnalytics\Filament\Widgets\UtmBreakdownWidget;
 use Lt25\UtmAnalytics\Filament\Widgets\WeekdaysHeatmapWidget;
 use Lt25\UtmAnalytics\Services\AnalyticsExporter;
+use Lt25\UtmAnalytics\Services\AnalyticsQueryService;
+use Lt25\UtmAnalytics\Support\AnalyticsFilter;
 use Lt25\UtmAnalytics\Support\DateRange;
 use UnitEnum;
 
@@ -100,12 +102,31 @@ class UtmAnalyticsDashboard extends Dashboard
                 ->label('End date')
                 ->visible(fn (Get $get): bool => $get('preset') === 'custom')
                 ->live(),
+            Select::make('utm_source')
+                ->label('UTM source')
+                ->placeholder('All sources')
+                ->options(fn (): array => app(AnalyticsQueryService::class)->getFilterOptions($this->getAnalyticsRange())['sources'])
+                ->searchable()
+                ->native(false)
+                ->live(),
+            Select::make('utm_campaign')
+                ->label('UTM campaign')
+                ->placeholder('All campaigns')
+                ->options(fn (): array => app(AnalyticsQueryService::class)->getFilterOptions($this->getAnalyticsRange())['campaigns'])
+                ->searchable()
+                ->native(false)
+                ->live(),
         ]);
     }
 
     public function getAnalyticsRange(): DateRange
     {
         return DateRange::fromFilters($this->filters);
+    }
+
+    public function getAnalyticsFilter(): AnalyticsFilter
+    {
+        return AnalyticsFilter::fromArray($this->filters);
     }
 
     /**
@@ -134,6 +155,7 @@ class UtmAnalyticsDashboard extends Dashboard
                 ->action(fn (array $data) => app(AnalyticsExporter::class)->stream(
                     $this->getAnalyticsRange(),
                     (string) $data['dataset'],
+                    $this->getAnalyticsFilter(),
                 )),
         ];
     }

@@ -5,6 +5,7 @@ namespace Lt25\UtmAnalytics\Filament\Widgets;
 use Filament\Widgets\ChartWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Lt25\UtmAnalytics\Services\AnalyticsQueryService;
+use Lt25\UtmAnalytics\Support\AnalyticsFilter;
 use Lt25\UtmAnalytics\Support\DateRange;
 
 class TrafficChartWidget extends ChartWidget
@@ -35,7 +36,10 @@ class TrafficChartWidget extends ChartWidget
 
     protected function getData(): array
     {
-        $series = app(AnalyticsQueryService::class)->getTimeSeries(DateRange::fromFilters($this->pageFilters));
+        $series = app(AnalyticsQueryService::class)->getTimeSeries(
+            DateRange::fromFilters($this->pageFilters),
+            AnalyticsFilter::fromArray($this->pageFilters),
+        );
         $isLine = $this->getType() === 'line';
 
         return [

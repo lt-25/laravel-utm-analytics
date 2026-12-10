@@ -24,8 +24,8 @@ class ReferrersWidget extends AnalyticsWidget
         $range = $this->range();
 
         $rows = $tab === 'channels'
-            ? $queries->getChannels($range, 10)
-            : $queries->getReferrers($range, 10);
+            ? $queries->getChannels($range, 10, $this->filter())
+            : $queries->getReferrers($range, 10, $this->filter());
 
         return [
             'tabs' => self::TABS,

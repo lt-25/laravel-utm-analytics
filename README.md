@@ -157,6 +157,8 @@ To track **Outbound Link Clicks** and accurate **Session Duration** when visitor
 
 The beacon also sends the visitor's screen size (for the **Screens** breakdown). Tracking without the beacon still works. Only the screen data is missing.
 
+The beacon is safe with Livewire's `wire:navigate`. It initialises once per page load, so events aren't duplicated when Livewire re-runs body scripts.
+
 ---
 
 ## Configuration
@@ -237,6 +239,10 @@ php artisan vendor:publish --tag="utm-analytics-config"
 ```
 
 If you don't re-publish, the package uses its built-in defaults for these options.
+
+### From v1.1.0 to v1.1.1
+
+Run `composer update lt-25/laravel-utm-analytics`. No migration or re-publish is needed. This release fixes duplicate beacon events on pages that use Livewire's `wire:navigate`. If you added the beacon to your layout on v1.1.0, the fix applies automatically.
 
 ---
 

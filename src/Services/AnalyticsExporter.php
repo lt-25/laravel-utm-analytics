@@ -2,6 +2,7 @@
 
 namespace Lt25\UtmAnalytics\Services;
 
+use Lt25\UtmAnalytics\Support\AnalyticsFilter;
 use Lt25\UtmAnalytics\Support\DateRange;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -35,6 +36,7 @@ class AnalyticsExporter
             'referrers' => 'Referrer domains',
             'channels' => 'Acquisition channels',
             'events' => 'Events & conversion goals',
+            'event_log' => 'Event log (recent)',
             'os' => 'Operating systems',
             'browser' => 'Browsers',
             'device' => 'Platforms (device type)',
@@ -48,33 +50,41 @@ class AnalyticsExporter
     /**
      * @return array{headers: list<string>, rows: list<list<string|int|float|null>>}
      */
-    public function build(DateRange $range, string $dataset): array
+    public function build(DateRange $range, string $dataset, ?AnalyticsFilter $filter = null): array
     {
         return match ($dataset) {
-            'overview' => $this->overview($range),
-            'timeseries' => $this->timeseries($range),
-            'utm_source', 'utm_medium', 'utm_campaign' => $this->utm($range, $dataset),
+            'overview' => $this->overview($range, $filter),
+            'timeseries' => $this->timeseries($range, $filter),
+            'utm_source', 'utm_medium', 'utm_campaign' => $this->utm($range, $dataset, $filter),
             'pages', 'entry', 'exit', 'hostname' => $this->named(
                 ['Value', $dataset === 'pages' ? 'Page views' : 'Visitors'],
-                $this->queries->getPages($range, $dataset, self::ROW_LIMIT)->map(fn (array $row): array => [$row['label'], $row['count']])->all(),
+                $this->queries->getPages($range, $dataset, self::ROW_LIMIT, $filter)->map(fn (array $row): array => [$row['label'], $row['count']])->all(),
             ),
             'referrers' => $this->named(
                 ['Referrer', 'Visitors'],
-                $this->queries->getReferrers($range, self::ROW_LIMIT)->map(fn (array $row): array => [$row['label'], $row['visitors']])->all(),
+                $this->queries->getReferrers($range, self::ROW_LIMIT, $filter)->map(fn (array $row): array => [$row['label'], $row['visitors']])->all(),
             ),
             'channels' => $this->named(
                 ['Channel', 'Visitors'],
-                $this->queries->getChannels($range, self::ROW_LIMIT)->map(fn (array $row): array => [$row['label'], $row['visitors']])->all(),
+                $this->queries->getChannels($range, self::ROW_LIMIT, $filter)->map(fn (array $row): array => [$row['label'], $row['visitors']])->all(),
             ),
             'events' => $this->named(
                 ['Event', 'Count'],
-                $this->queries->getEvents($range, self::ROW_LIMIT)->map(fn (array $row): array => [$row['label'], $row['count']])->all(),
+                $this->queries->getEvents($range, self::ROW_LIMIT, $filter)->map(fn (array $row): array => [$row['label'], $row['count']])->all(),
+            ),
+            'event_log' => $this->named(
+                ['Event', 'Meta', 'Occurred At'],
+                $this->queries->getRecentEvents($range, null, self::ROW_LIMIT, $filter)->map(fn (array $row): array => [
+                    $row['name'],
+                    $row['meta'] !== null ? json_encode($row['meta'], JSON_UNESCAPED_SLASHES) : '',
+                    $row['occurred_at'],
+                ])->all(),
             ),
             'os', 'browser', 'device', 'screen_resolution', 'country', 'language' => $this->named(
                 ['Value', 'Visitors'],
-                $this->queries->getTechBreakdown($range, $dataset, self::ROW_LIMIT)->map(fn (array $row): array => [$row['label'], $row['visitors']])->all(),
+                $this->queries->getTechBreakdown($range, $dataset, self::ROW_LIMIT, $filter)->map(fn (array $row): array => [$row['label'], $row['visitors']])->all(),
             ),
-            'heatmap' => $this->heatmap($range),
+            'heatmap' => $this->heatmap($range, $filter),
             default => ['headers' => ['Error'], 'rows' => [['Unknown dataset: '.$dataset]]],
         };
     }
@@ -82,9 +92,9 @@ class AnalyticsExporter
     /**
      * Streams the CSV download. Output is UTF-8 with a BOM so Excel opens it correctly.
      */
-    public function stream(DateRange $range, string $dataset): StreamedResponse
+    public function stream(DateRange $range, string $dataset, ?AnalyticsFilter $filter = null): StreamedResponse
     {
-        $data = $this->build($range, $dataset);
+        $data = $this->build($range, $dataset, $filter);
 
         $filename = sprintf(
             'utm-analytics-%s-%s-to-%s.csv',
@@ -124,9 +134,9 @@ class AnalyticsExporter
     /**
      * @return array{headers: list<string>, rows: list<list<string|int|float|null>>}
      */
-    protected function overview(DateRange $range): array
+    protected function overview(DateRange $range, ?AnalyticsFilter $filter = null): array
     {
-        $overview = $this->queries->getOverview($range);
+        $overview = $this->queries->getOverview($range, $filter);
 
         return [
             'headers' => ['Metric', 'Value', 'Change vs previous period'],
@@ -143,9 +153,9 @@ class AnalyticsExporter
     /**
      * @return array{headers: list<string>, rows: list<list<string|int|float|null>>}
      */
-    protected function timeseries(DateRange $range): array
+    protected function timeseries(DateRange $range, ?AnalyticsFilter $filter = null): array
     {
-        $series = $this->queries->getTimeSeries($range);
+        $series = $this->queries->getTimeSeries($range, $filter);
         $rows = [];
 
         foreach ($series['labels'] as $index => $label) {
@@ -161,9 +171,9 @@ class AnalyticsExporter
     /**
      * @return array{headers: list<string>, rows: list<list<string|int|float|null>>}
      */
-    protected function utm(DateRange $range, string $dataset): array
+    protected function utm(DateRange $range, string $dataset, ?AnalyticsFilter $filter = null): array
     {
-        $rows = $this->queries->getUtmBreakdown($range, $dataset, null, self::ROW_LIMIT)
+        $rows = $this->queries->getUtmBreakdown($range, $dataset, null, self::ROW_LIMIT, $filter)
             ->map(fn (array $row): array => [$row['label'], $row['visitors'], $row['percentage']])
             ->all();
 
@@ -176,10 +186,10 @@ class AnalyticsExporter
     /**
      * @return array{headers: list<string>, rows: list<list<string|int|float|null>>}
      */
-    protected function heatmap(DateRange $range): array
+    protected function heatmap(DateRange $range, ?AnalyticsFilter $filter = null): array
     {
         $days = [1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'];
-        $grid = $this->queries->getWeekdayHeatmap($range);
+        $grid = $this->queries->getWeekdayHeatmap($range, $filter);
         $rows = [];
 
         foreach ($days as $dayNumber => $dayName) {

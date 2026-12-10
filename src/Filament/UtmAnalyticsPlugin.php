@@ -6,7 +6,11 @@ use Filament\Contracts\Plugin;
 use Filament\Panel;
 use Filament\Support\Facades\FilamentView;
 use Filament\View\PanelsRenderHook;
+use Lt25\UtmAnalytics\Filament\Pages\AudienceAndTechPage;
+use Lt25\UtmAnalytics\Filament\Pages\EventsAndGoalsPage;
+use Lt25\UtmAnalytics\Filament\Pages\PagesAndReferrersPage;
 use Lt25\UtmAnalytics\Filament\Pages\UtmAnalyticsDashboard;
+use Lt25\UtmAnalytics\Filament\Pages\UtmAttributionPage;
 
 class UtmAnalyticsPlugin implements Plugin
 {
@@ -40,17 +44,27 @@ class UtmAnalyticsPlugin implements Plugin
     {
         $panel->pages([
             UtmAnalyticsDashboard::class,
+            UtmAttributionPage::class,
+            PagesAndReferrersPage::class,
+            EventsAndGoalsPage::class,
+            AudienceAndTechPage::class,
         ]);
     }
 
     public function boot(Panel $panel): void
     {
-        // Self-contained dashboard styles. Injected only on the analytics page, so the
+        // Self-contained dashboard styles. Injected only on the analytics pages, so the
         // host app's Tailwind/theme build does not need to scan this package.
         FilamentView::registerRenderHook(
             PanelsRenderHook::HEAD_END,
             fn () => view('utm-analytics::filament.partials.styles'),
-            scopes: UtmAnalyticsDashboard::class,
+            scopes: [
+                UtmAnalyticsDashboard::class,
+                UtmAttributionPage::class,
+                PagesAndReferrersPage::class,
+                EventsAndGoalsPage::class,
+                AudienceAndTechPage::class,
+            ],
         );
     }
 

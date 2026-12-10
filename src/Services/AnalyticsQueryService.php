@@ -2,11 +2,13 @@
 
 namespace Lt25\UtmAnalytics\Services;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Lt25\UtmAnalytics\Models\AnalyticsEvent;
 use Lt25\UtmAnalytics\Models\AnalyticsPageView;
 use Lt25\UtmAnalytics\Models\AnalyticsSession;
+use Lt25\UtmAnalytics\Support\AnalyticsFilter;
 use Lt25\UtmAnalytics\Support\ChannelClassifier;
 use Lt25\UtmAnalytics\Support\DateRange;
 
@@ -26,10 +28,10 @@ class AnalyticsQueryService
      *     avg_duration_change: float
      * }
      */
-    public function getOverview(DateRange $range): array
+    public function getOverview(DateRange $range, ?AnalyticsFilter $filter = null): array
     {
-        $current = $this->computeOverviewMetrics($range);
-        $previous = $this->computeOverviewMetrics($range->previousPeriod());
+        $current = $this->computeOverviewMetrics($range, $filter);
+        $previous = $this->computeOverviewMetrics($range->previousPeriod(), $filter);
 
         return [
             'unique_visitors' => $current['unique_visitors'],
@@ -46,19 +48,74 @@ class AnalyticsQueryService
     }
 
     /**
+     * Distinct visitors active within the last N minutes.
+     */
+    public function getActiveVisitors(int $minutes = 30, ?AnalyticsFilter $filter = null): int
+    {
+        $since = now()->subMinutes(max(1, $minutes));
+
+        $query = AnalyticsSession::query()
+            ->where(function (Builder $q) use ($since): void {
+                $q->where('ended_at', '>=', $since)
+                    ->orWhere(function (Builder $inner) use ($since): void {
+                        $inner->whereNull('ended_at')->where('started_at', '>=', $since);
+                    });
+            });
+
+        $filter?->applyToSessions($query);
+
+        return (int) $query->distinct('visitor_hash')->count('visitor_hash');
+    }
+
+    /**
+     * Distinct UTM sources and campaigns available in the given range for filter dropdowns.
+     *
+     * @return array{sources: array<string, string>, campaigns: array<string, string>}
+     */
+    public function getFilterOptions(DateRange $range): array
+    {
+        $sources = AnalyticsSession::query()
+            ->whereBetween('started_at', [$range->start, $range->end])
+            ->whereNotNull('utm_source')
+            ->where('utm_source', '!=', '')
+            ->distinct()
+            ->orderBy('utm_source')
+            ->limit(100)
+            ->pluck('utm_source', 'utm_source')
+            ->all();
+
+        $campaigns = AnalyticsSession::query()
+            ->whereBetween('started_at', [$range->start, $range->end])
+            ->whereNotNull('utm_campaign')
+            ->where('utm_campaign', '!=', '')
+            ->distinct()
+            ->orderBy('utm_campaign')
+            ->limit(100)
+            ->pluck('utm_campaign', 'utm_campaign')
+            ->all();
+
+        return [
+            'sources' => $sources,
+            'campaigns' => $campaigns,
+        ];
+    }
+
+    /**
      * @return array{labels: list<string>, visitors: list<int>, page_views: list<int>}
      */
-    public function getTimeSeries(DateRange $range): array
+    public function getTimeSeries(DateRange $range, ?AnalyticsFilter $filter = null): array
     {
         $hourly = $range->isHourly();
 
-        $sessions = AnalyticsSession::query()
-            ->whereBetween('started_at', [$range->start, $range->end])
-            ->get(['visitor_hash', 'started_at']);
+        $sessionsQuery = AnalyticsSession::query()
+            ->whereBetween('started_at', [$range->start, $range->end]);
+        $filter?->applyToSessions($sessionsQuery);
+        $sessions = $sessionsQuery->get(['visitor_hash', 'started_at']);
 
-        $pageViews = AnalyticsPageView::query()
-            ->whereBetween('viewed_at', [$range->start, $range->end])
-            ->get(['viewed_at']);
+        $pageViewsQuery = AnalyticsPageView::query()
+            ->whereBetween('viewed_at', [$range->start, $range->end]);
+        $filter?->applyToSessionRelation($pageViewsQuery);
+        $pageViews = $pageViewsQuery->get(['viewed_at']);
 
         $labels = [];
         $buckets = [];
@@ -115,14 +172,16 @@ class AnalyticsQueryService
         string $dimension = 'utm_source',
         ?string $search = null,
         int $limit = 15,
+        ?AnalyticsFilter $filter = null,
     ): Collection {
         $allowed = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
         $column = in_array($dimension, $allowed, true) ? $dimension : 'utm_source';
 
-        $totalVisitors = (int) AnalyticsSession::query()
-            ->whereBetween('started_at', [$range->start, $range->end])
-            ->distinct('visitor_hash')
-            ->count('visitor_hash');
+        $totalQuery = AnalyticsSession::query()
+            ->whereBetween('started_at', [$range->start, $range->end]);
+        $filter?->applyToSessions($totalQuery);
+
+        $totalVisitors = (int) $totalQuery->distinct('visitor_hash')->count('visitor_hash');
 
         $query = AnalyticsSession::query()
             ->whereBetween('started_at', [$range->start, $range->end])
@@ -132,6 +191,8 @@ class AnalyticsQueryService
             ])
             ->groupBy('label')
             ->orderByDesc('visitors');
+
+        $filter?->applyToSessions($query);
 
         if ($search !== null && trim($search) !== '') {
             $needle = strtolower(trim($search));
@@ -152,86 +213,169 @@ class AnalyticsQueryService
     /**
      * @return Collection<int, array{label: string, count: int}>
      */
-    public function getPages(DateRange $range, string $type = 'pages', int $limit = 10): Collection
-    {
+    public function getPages(
+        DateRange $range,
+        string $type = 'pages',
+        int $limit = 10,
+        ?AnalyticsFilter $filter = null,
+        ?string $search = null,
+    ): Collection {
+        $needle = ($search !== null && trim($search) !== '') ? strtolower(trim($search)) : null;
+
         if ($type === 'hostname') {
-            return AnalyticsSession::query()
+            $query = AnalyticsSession::query()
                 ->whereBetween('started_at', [$range->start, $range->end])
                 ->select([
                     DB::raw("COALESCE(NULLIF(hostname, ''), 'Unknown') as label"),
                     DB::raw('COUNT(DISTINCT visitor_hash) as count'),
                 ])
                 ->groupBy('label')
-                ->orderByDesc('count')
-                ->limit($limit)
-                ->get()
+                ->orderByDesc('count');
+
+            $filter?->applyToSessions($query);
+
+            if ($needle !== null) {
+                $query->havingRaw("LOWER(COALESCE(NULLIF(hostname, ''), 'Unknown')) LIKE ?", ["%{$needle}%"]);
+            }
+
+            return $query->limit($limit)->get()
                 ->map(fn ($row): array => ['label' => (string) $row->label, 'count' => (int) $row->count]);
         }
 
         if ($type === 'entry') {
-            return AnalyticsSession::query()
+            $query = AnalyticsSession::query()
                 ->whereBetween('started_at', [$range->start, $range->end])
                 ->select(['entry_path as label', DB::raw('COUNT(DISTINCT visitor_hash) as count')])
                 ->groupBy('entry_path')
-                ->orderByDesc('count')
-                ->limit($limit)
-                ->get()
+                ->orderByDesc('count');
+
+            $filter?->applyToSessions($query);
+
+            if ($needle !== null) {
+                $query->whereRaw('LOWER(entry_path) LIKE ?', ["%{$needle}%"]);
+            }
+
+            return $query->limit($limit)->get()
                 ->map(fn ($row): array => ['label' => (string) $row->label, 'count' => (int) $row->count]);
         }
 
         if ($type === 'exit') {
-            return AnalyticsSession::query()
+            $query = AnalyticsSession::query()
                 ->whereBetween('started_at', [$range->start, $range->end])
                 ->whereNotNull('exit_path')
                 ->select(['exit_path as label', DB::raw('COUNT(DISTINCT visitor_hash) as count')])
                 ->groupBy('exit_path')
-                ->orderByDesc('count')
-                ->limit($limit)
-                ->get()
+                ->orderByDesc('count');
+
+            $filter?->applyToSessions($query);
+
+            if ($needle !== null) {
+                $query->whereRaw('LOWER(exit_path) LIKE ?', ["%{$needle}%"]);
+            }
+
+            return $query->limit($limit)->get()
                 ->map(fn ($row): array => ['label' => (string) $row->label, 'count' => (int) $row->count]);
         }
 
-        return AnalyticsPageView::query()
+        $query = AnalyticsPageView::query()
             ->whereBetween('viewed_at', [$range->start, $range->end])
             ->select(['path as label', DB::raw('COUNT(*) as count')])
             ->groupBy('path')
-            ->orderByDesc('count')
-            ->limit($limit)
-            ->get()
+            ->orderByDesc('count');
+
+        $filter?->applyToSessionRelation($query);
+
+        if ($needle !== null) {
+            $query->whereRaw('LOWER(path) LIKE ?', ["%{$needle}%"]);
+        }
+
+        return $query->limit($limit)->get()
             ->map(fn ($row): array => ['label' => (string) $row->label, 'count' => (int) $row->count]);
     }
 
     /**
      * @return Collection<int, array{label: string, visitors: int}>
      */
-    public function getReferrers(DateRange $range, int $limit = 10): Collection
-    {
-        return AnalyticsSession::query()
+    public function getReferrers(
+        DateRange $range,
+        int $limit = 10,
+        ?AnalyticsFilter $filter = null,
+        ?string $search = null,
+    ): Collection {
+        $query = AnalyticsSession::query()
             ->whereBetween('started_at', [$range->start, $range->end])
             ->select([
                 DB::raw("COALESCE(NULLIF(referrer_domain, ''), 'Direct / None') as label"),
                 DB::raw('COUNT(DISTINCT visitor_hash) as visitors'),
             ])
             ->groupBy('label')
-            ->orderByDesc('visitors')
-            ->limit($limit)
-            ->get()
+            ->orderByDesc('visitors');
+
+        $filter?->applyToSessions($query);
+
+        if ($search !== null && trim($search) !== '') {
+            $needle = strtolower(trim($search));
+            $query->havingRaw("LOWER(COALESCE(NULLIF(referrer_domain, ''), 'Direct / None')) LIKE ?", ["%{$needle}%"]);
+        }
+
+        return $query->limit($limit)->get()
             ->map(fn ($row): array => ['label' => (string) $row->label, 'visitors' => (int) $row->visitors]);
     }
 
     /**
      * @return Collection<int, array{label: string, count: int}>
      */
-    public function getEvents(DateRange $range, int $limit = 10): Collection
-    {
-        return AnalyticsEvent::query()
+    public function getEvents(
+        DateRange $range,
+        int $limit = 10,
+        ?AnalyticsFilter $filter = null,
+        ?string $search = null,
+    ): Collection {
+        $query = AnalyticsEvent::query()
             ->whereBetween('occurred_at', [$range->start, $range->end])
             ->select(['name as label', DB::raw('COUNT(*) as count')])
             ->groupBy('name')
-            ->orderByDesc('count')
-            ->limit($limit)
-            ->get()
+            ->orderByDesc('count');
+
+        $filter?->applyToSessionRelation($query);
+
+        if ($search !== null && trim($search) !== '') {
+            $needle = strtolower(trim($search));
+            $query->whereRaw('LOWER(name) LIKE ?', ["%{$needle}%"]);
+        }
+
+        return $query->limit($limit)->get()
             ->map(fn ($row): array => ['label' => (string) $row->label, 'count' => (int) $row->count]);
+    }
+
+    /**
+     * Individual event log rows for the Events & Goals report page.
+     *
+     * @return Collection<int, array{name: string, meta: array<string, mixed>|null, occurred_at: string}>
+     */
+    public function getRecentEvents(
+        DateRange $range,
+        ?string $search = null,
+        int $limit = 100,
+        ?AnalyticsFilter $filter = null,
+    ): Collection {
+        $query = AnalyticsEvent::query()
+            ->whereBetween('occurred_at', [$range->start, $range->end])
+            ->orderByDesc('occurred_at');
+
+        $filter?->applyToSessionRelation($query);
+
+        if ($search !== null && trim($search) !== '') {
+            $needle = strtolower(trim($search));
+            $query->whereRaw('LOWER(name) LIKE ?', ["%{$needle}%"]);
+        }
+
+        return $query->limit($limit)->get(['name', 'meta', 'occurred_at'])
+            ->map(fn (AnalyticsEvent $event): array => [
+                'name' => (string) $event->name,
+                'meta' => is_array($event->meta) ? $event->meta : null,
+                'occurred_at' => $event->occurred_at?->format('Y-m-d H:i:s') ?? '',
+            ]);
     }
 
     /**
@@ -239,45 +383,70 @@ class AnalyticsQueryService
      *
      * @return Collection<int, array{label: string, visitors: int}>
      */
-    public function getChannels(DateRange $range, int $limit = 10): Collection
-    {
+    public function getChannels(
+        DateRange $range,
+        int $limit = 10,
+        ?AnalyticsFilter $filter = null,
+        ?string $search = null,
+    ): Collection {
         [$channelSql, $bindings] = ChannelClassifier::sql();
 
-        return AnalyticsSession::query()
+        $query = AnalyticsSession::query()
             ->whereBetween('started_at', [$range->start, $range->end])
             ->selectRaw("({$channelSql}) as label, COUNT(DISTINCT visitor_hash) as visitors", $bindings)
             ->groupBy('label')
-            ->orderByDesc('visitors')
-            ->limit($limit)
-            ->get()
+            ->orderByDesc('visitors');
+
+        $filter?->applyToSessions($query);
+
+        $rows = $query->limit($limit)->get()
             ->map(fn ($row): array => ['label' => (string) $row->label, 'visitors' => (int) $row->visitors]);
+
+        if ($search !== null && trim($search) !== '') {
+            $needle = strtolower(trim($search));
+            $rows = $rows->filter(fn (array $row): bool => str_contains(strtolower($row['label']), $needle))->values();
+        }
+
+        return $rows;
     }
 
     /**
      * @return Collection<int, array{label: string, visitors: int}>
      */
-    public function getTechBreakdown(DateRange $range, string $dimension = 'os', int $limit = 10): Collection
-    {
+    public function getTechBreakdown(
+        DateRange $range,
+        string $dimension = 'os',
+        int $limit = 10,
+        ?AnalyticsFilter $filter = null,
+        ?string $search = null,
+    ): Collection {
         $allowed = ['os', 'browser', 'device', 'country', 'screen_resolution', 'language'];
         $column = in_array($dimension, $allowed, true) ? $dimension : 'os';
 
-        return AnalyticsSession::query()
+        $query = AnalyticsSession::query()
             ->whereBetween('started_at', [$range->start, $range->end])
             ->select([
                 DB::raw("COALESCE(NULLIF({$column}, ''), 'Unknown') as label"),
                 DB::raw('COUNT(DISTINCT visitor_hash) as visitors'),
             ])
             ->groupBy('label')
-            ->orderByDesc('visitors')
-            ->limit($limit)
-            ->get()
+            ->orderByDesc('visitors');
+
+        $filter?->applyToSessions($query);
+
+        if ($search !== null && trim($search) !== '') {
+            $needle = strtolower(trim($search));
+            $query->havingRaw("LOWER(COALESCE(NULLIF({$column}, ''), 'Unknown')) LIKE ?", ["%{$needle}%"]);
+        }
+
+        return $query->limit($limit)->get()
             ->map(fn ($row): array => ['label' => (string) $row->label, 'visitors' => (int) $row->visitors]);
     }
 
     /**
      * @return array<int, array<int, int>>
      */
-    public function getWeekdayHeatmap(DateRange $range): array
+    public function getWeekdayHeatmap(DateRange $range, ?AnalyticsFilter $filter = null): array
     {
         $grid = [];
 
@@ -287,9 +456,11 @@ class AnalyticsQueryService
             }
         }
 
-        $sessions = AnalyticsSession::query()
-            ->whereBetween('started_at', [$range->start, $range->end])
-            ->get(['started_at', 'visitor_hash']);
+        $query = AnalyticsSession::query()
+            ->whereBetween('started_at', [$range->start, $range->end]);
+        $filter?->applyToSessions($query);
+
+        $sessions = $query->get(['started_at', 'visitor_hash']);
 
         $seen = [];
 
@@ -311,19 +482,21 @@ class AnalyticsQueryService
     /**
      * @return array{unique_visitors: int, page_views: int, sessions: int, bounce_rate: float, avg_duration_seconds: int}
      */
-    protected function computeOverviewMetrics(DateRange $range): array
+    protected function computeOverviewMetrics(DateRange $range, ?AnalyticsFilter $filter = null): array
     {
         $sessionsQuery = AnalyticsSession::query()
             ->whereBetween('started_at', [$range->start, $range->end]);
+        $filter?->applyToSessions($sessionsQuery);
 
         $totalSessions = (clone $sessionsQuery)->count();
         $uniqueVisitors = (clone $sessionsQuery)->distinct('visitor_hash')->count('visitor_hash');
         $bouncedSessions = (clone $sessionsQuery)->where('page_views_count', '<=', 1)->count();
         $avgDuration = (int) round((float) ((clone $sessionsQuery)->avg('duration_seconds') ?? 0));
 
-        $pageViews = AnalyticsPageView::query()
-            ->whereBetween('viewed_at', [$range->start, $range->end])
-            ->count();
+        $pageViewsQuery = AnalyticsPageView::query()
+            ->whereBetween('viewed_at', [$range->start, $range->end]);
+        $filter?->applyToSessionRelation($pageViewsQuery);
+        $pageViews = $pageViewsQuery->count();
 
         $bounceRate = $totalSessions > 0
             ? round(($bouncedSessions / $totalSessions) * 100, 1)

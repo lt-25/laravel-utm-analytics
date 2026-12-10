@@ -12,7 +12,7 @@ class EventsConversionsWidget extends AnalyticsWidget
     protected function getViewData(): array
     {
         return [
-            'rows' => $this->rankedRows($this->queries()->getEvents($this->range(), 10), 'count'),
+            'rows' => $this->rankedRows($this->queries()->getEvents($this->range(), 10, $this->filter()), 'count'),
         ];
     }
 }

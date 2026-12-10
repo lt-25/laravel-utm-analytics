@@ -13,7 +13,7 @@ class WeekdaysHeatmapWidget extends AnalyticsWidget
      */
     protected function getViewData(): array
     {
-        $grid = $this->queries()->getWeekdayHeatmap($this->range());
+        $grid = $this->queries()->getWeekdayHeatmap($this->range(), $this->filter());
         $max = 0;
 
         foreach ($grid as $hours) {

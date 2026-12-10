@@ -1,0 +1,30 @@
+<?php
+
+namespace Lt25\UtmAnalytics\Facades;
+
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Facade;
+use Lt25\UtmAnalytics\Models\AnalyticsEvent;
+use Lt25\UtmAnalytics\Support\DateRange;
+use Lt25\UtmAnalytics\UtmAnalyticsManager;
+
+/**
+ * @method static AnalyticsEvent|null trackEvent(string $name, array<string, mixed> $meta = [], ?string $sessionKey = null)
+ * @method static array<string, mixed> getOverview(DateRange|string $range = 'past_7_days')
+ * @method static array{labels: list<string>, visitors: list<int>, page_views: list<int>} getTimeSeries(DateRange|string $range = 'past_7_days')
+ * @method static Collection<int, array{label: string, visitors: int, percentage: float}> getUtmBreakdown(DateRange|string $range = 'past_7_days', string $dimension = 'utm_source', ?string $search = null, int $limit = 15)
+ * @method static Collection<int, array{label: string, count: int}> getPages(DateRange|string $range = 'past_7_days', string $type = 'pages', int $limit = 10)
+ * @method static Collection<int, array{label: string, visitors: int}> getReferrers(DateRange|string $range = 'past_7_days', int $limit = 10)
+ * @method static Collection<int, array{label: string, count: int}> getEvents(DateRange|string $range = 'past_7_days', int $limit = 10)
+ * @method static Collection<int, array{label: string, visitors: int}> getTechBreakdown(DateRange|string $range = 'past_7_days', string $dimension = 'os', int $limit = 10)
+ * @method static array<int, array<int, int>> getWeekdayHeatmap(DateRange|string $range = 'past_7_days')
+ *
+ * @see UtmAnalyticsManager
+ */
+class UtmAnalytics extends Facade
+{
+    protected static function getFacadeAccessor(): string
+    {
+        return UtmAnalyticsManager::class;
+    }
+}

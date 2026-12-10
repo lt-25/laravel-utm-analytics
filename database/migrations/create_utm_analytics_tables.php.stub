@@ -1,0 +1,80 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        $prefix = (string) config('utm-analytics.table_prefix', 'utm_analytics_');
+
+        Schema::create($prefix.'sessions', function (Blueprint $table): void {
+            $table->id();
+            $table->string('session_key', 64)->unique();
+            $table->string('visitor_hash', 64)->index();
+            $table->string('hostname', 255)->nullable();
+            $table->string('entry_path', 500)->index();
+            $table->string('exit_path', 500)->nullable();
+            $table->string('referrer_domain', 255)->nullable();
+            $table->string('referrer_url', 1000)->nullable();
+            $table->string('utm_source', 255)->nullable();
+            $table->string('utm_medium', 255)->nullable();
+            $table->string('utm_campaign', 255)->nullable();
+            $table->string('utm_term', 255)->nullable();
+            $table->string('utm_content', 255)->nullable();
+            $table->string('country', 10)->nullable();
+            $table->string('os', 64)->nullable();
+            $table->string('browser', 64)->nullable();
+            $table->string('device', 32)->nullable();
+            $table->unsignedInteger('page_views_count')->default(1);
+            $table->unsignedInteger('duration_seconds')->default(0);
+            $table->timestamp('started_at')->index();
+            $table->timestamp('ended_at')->nullable();
+            $table->timestamps();
+
+            $table->index(['started_at', 'utm_source']);
+            $table->index(['started_at', 'utm_medium']);
+            $table->index(['started_at', 'utm_campaign']);
+            $table->index(['started_at', 'referrer_domain']);
+            $table->index(['started_at', 'country']);
+            $table->index(['started_at', 'os']);
+        });
+
+        Schema::create($prefix.'page_views', function (Blueprint $table) use ($prefix): void {
+            $table->id();
+            $table->foreignId('session_id')
+                ->constrained($prefix.'sessions')
+                ->cascadeOnDelete();
+            $table->string('path', 500)->index();
+            $table->timestamp('viewed_at')->index();
+            $table->timestamps();
+
+            $table->index(['viewed_at', 'path']);
+        });
+
+        Schema::create($prefix.'events', function (Blueprint $table) use ($prefix): void {
+            $table->id();
+            $table->foreignId('session_id')
+                ->nullable()
+                ->constrained($prefix.'sessions')
+                ->nullOnDelete();
+            $table->string('name', 120)->index();
+            $table->json('meta')->nullable();
+            $table->timestamp('occurred_at')->index();
+            $table->timestamps();
+
+            $table->index(['occurred_at', 'name']);
+        });
+    }
+
+    public function down(): void
+    {
+        $prefix = (string) config('utm-analytics.table_prefix', 'utm_analytics_');
+
+        Schema::dropIfExists($prefix.'events');
+        Schema::dropIfExists($prefix.'page_views');
+        Schema::dropIfExists($prefix.'sessions');
+    }
+};

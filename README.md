@@ -90,6 +90,8 @@ public function panel(Panel $panel): Panel
 }
 ```
 
+> **Zero-Config Styling:** The dashboard ships with self-contained light & dark mode CSS — no custom Filament theme or Tailwind `@source` setup required.
+>
 > **Filament Shield Compatible:** Run `php artisan shield:generate` to automatically generate permissions for `UtmAnalyticsDashboard`.
 
 ---

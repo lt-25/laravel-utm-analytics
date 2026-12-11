@@ -87,36 +87,38 @@ class UtmAnalyticsDashboard extends Dashboard
 
     public function filtersForm(Schema $schema): Schema
     {
-        return $schema->components([
-            Select::make('preset')
-                ->label('Date range')
-                ->options(DateRange::presets())
-                ->default('past_7_days')
-                ->native(false)
-                ->live(),
-            DatePicker::make('customStart')
-                ->label('Start date')
-                ->visible(fn (Get $get): bool => $get('preset') === 'custom')
-                ->live(),
-            DatePicker::make('customEnd')
-                ->label('End date')
-                ->visible(fn (Get $get): bool => $get('preset') === 'custom')
-                ->live(),
-            Select::make('utm_source')
-                ->label('UTM source')
-                ->placeholder('All sources')
-                ->options(fn (): array => app(AnalyticsQueryService::class)->getFilterOptions($this->getAnalyticsRange())['sources'])
-                ->searchable()
-                ->native(false)
-                ->live(),
-            Select::make('utm_campaign')
-                ->label('UTM campaign')
-                ->placeholder('All campaigns')
-                ->options(fn (): array => app(AnalyticsQueryService::class)->getFilterOptions($this->getAnalyticsRange())['campaigns'])
-                ->searchable()
-                ->native(false)
-                ->live(),
-        ]);
+        return $schema
+            ->columns(['default' => 1, 'md' => 3])
+            ->components([
+                Select::make('preset')
+                    ->label('Date range')
+                    ->options(DateRange::presets())
+                    ->default('past_7_days')
+                    ->native(false)
+                    ->live(),
+                DatePicker::make('customStart')
+                    ->label('Start date')
+                    ->visible(fn (Get $get): bool => $get('preset') === 'custom')
+                    ->live(),
+                DatePicker::make('customEnd')
+                    ->label('End date')
+                    ->visible(fn (Get $get): bool => $get('preset') === 'custom')
+                    ->live(),
+                Select::make('utm_source')
+                    ->label('UTM source')
+                    ->placeholder('All sources')
+                    ->options(fn (): array => app(AnalyticsQueryService::class)->getFilterOptions($this->getAnalyticsRange())['sources'])
+                    ->searchable()
+                    ->native(false)
+                    ->live(),
+                Select::make('utm_campaign')
+                    ->label('UTM campaign')
+                    ->placeholder('All campaigns')
+                    ->options(fn (): array => app(AnalyticsQueryService::class)->getFilterOptions($this->getAnalyticsRange())['campaigns'])
+                    ->searchable()
+                    ->native(false)
+                    ->live(),
+            ]);
     }
 
     public function getAnalyticsRange(): DateRange

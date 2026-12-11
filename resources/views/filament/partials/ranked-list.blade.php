@@ -3,7 +3,7 @@
 --}}
 <div class="utm-dash-list">
     @forelse ($rows as $row)
-        <div>
+        <div class="utm-dash-list-item">
             <div class="utm-dash-list-row">
                 <span class="utm-dash-list-label" title="{{ $row['label'] }}">{{ $row['label'] }}</span>
                 <span class="utm-dash-list-value">

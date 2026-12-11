@@ -1,44 +1,54 @@
 <style>
     /*
-     * Self-contained styles for the UTM Analytics dashboard. Scoped to .utm-dash so they
-     * never leak into the host panel. No Tailwind build is required in the host app.
+     * Self-contained styles for the UTM Analytics dashboard & report pages.
+     * Scoped to .utm-dash so they never leak into the host panel.
+     * No Tailwind build is required in the host app.
      */
     .utm-dash {
-        --utm-text: #111827;
-        --utm-text-secondary: #374151;
-        --utm-text-muted: #6b7280;
-        --utm-text-subtle: #9ca3af;
-        --utm-border: #e5e7eb;
+        --utm-text: #0f172a;
+        --utm-text-secondary: #334155;
+        --utm-text-muted: #64748b;
+        --utm-text-subtle: #94a3b8;
+        --utm-border: #e2e8f0;
         --utm-input-bg: #ffffff;
-        --utm-input-border: #d1d5db;
-        --utm-track-bg: #f3f4f6;
-        --utm-divider: #f3f4f6;
+        --utm-input-border: #cbd5e1;
+        --utm-track-bg: #f1f5f9;
+        --utm-divider: #f1f5f9;
+        --utm-row-hover: rgba(16, 185, 129, 0.05);
+        --utm-tab-bg: #f1f5f9;
+        --utm-tab-active-bg: #ffffff;
         --utm-accent: #10b981;
+        --utm-accent-end: #34d399;
         --utm-accent-text: #059669;
-        --utm-accent-bar: rgba(16, 185, 129, 0.85);
+        --utm-accent-soft: rgba(16, 185, 129, 0.12);
         --utm-danger: #f43f5e;
         --utm-modal-bg: #ffffff;
 
         display: flex;
         flex-direction: column;
-        gap: 0.75rem;
+        gap: 0.875rem;
         color: var(--utm-text);
         font-size: 0.875rem;
+        font-variant-numeric: tabular-nums;
     }
 
     .dark .utm-dash {
-        --utm-text: #ffffff;
-        --utm-text-secondary: #e4e4e7;
-        --utm-text-muted: #a1a1aa;
-        --utm-text-subtle: #71717a;
-        --utm-border: rgba(255, 255, 255, 0.10);
-        --utm-input-bg: #27272a;
+        --utm-text: #f8fafc;
+        --utm-text-secondary: #e2e8f0;
+        --utm-text-muted: #94a3b8;
+        --utm-text-subtle: #64748b;
+        --utm-border: rgba(255, 255, 255, 0.08);
+        --utm-input-bg: #18181b;
         --utm-input-border: rgba(255, 255, 255, 0.12);
-        --utm-track-bg: #27272a;
-        --utm-divider: rgba(255, 255, 255, 0.06);
+        --utm-track-bg: rgba(255, 255, 255, 0.06);
+        --utm-divider: rgba(255, 255, 255, 0.05);
+        --utm-row-hover: rgba(16, 185, 129, 0.08);
+        --utm-tab-bg: rgba(255, 255, 255, 0.05);
+        --utm-tab-active-bg: rgba(16, 185, 129, 0.16);
         --utm-accent: #10b981;
+        --utm-accent-end: #34d399;
         --utm-accent-text: #34d399;
-        --utm-accent-bar: rgba(16, 185, 129, 0.8);
+        --utm-accent-soft: rgba(16, 185, 129, 0.15);
         --utm-danger: #fb7185;
         --utm-modal-bg: #18181b;
     }
@@ -52,30 +62,36 @@
     }
 
     .utm-dash-tabs {
-        display: flex;
+        display: inline-flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0.875rem;
+        gap: 0.25rem;
+        padding: 0.2rem;
+        border-radius: 0.5rem;
+        background-color: var(--utm-tab-bg);
     }
 
     .utm-dash-tab {
         background: transparent;
         border: 0;
-        padding: 0;
+        border-radius: 0.375rem;
+        padding: 0.3rem 0.65rem;
         cursor: pointer;
-        font-size: 0.875rem;
+        font-size: 0.8125rem;
         font-weight: 500;
-        color: var(--utm-text-subtle);
-        transition: color 150ms ease;
+        color: var(--utm-text-muted);
+        transition: color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
     }
 
     .utm-dash-tab:hover {
-        color: var(--utm-text-secondary);
+        color: var(--utm-text);
     }
 
     .utm-dash-tab--active {
-        color: var(--utm-text);
+        background-color: var(--utm-tab-active-bg);
+        color: var(--utm-accent-text);
         font-weight: 600;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
     }
 
     .utm-dash-link {
@@ -86,6 +102,7 @@
         font-size: 0.75rem;
         font-weight: 600;
         color: var(--utm-accent-text);
+        text-decoration: none;
     }
 
     .utm-dash-link:hover {
@@ -100,7 +117,18 @@
     .utm-dash-list {
         display: flex;
         flex-direction: column;
-        gap: 0.75rem;
+        gap: 0.5rem;
+    }
+
+    .utm-dash-list-item {
+        padding: 0.375rem 0.5rem;
+        margin: 0 -0.5rem;
+        border-radius: 0.5rem;
+        transition: background-color 150ms ease;
+    }
+
+    .utm-dash-list-item:hover {
+        background-color: var(--utm-row-hover);
     }
 
     .utm-dash-list-row {
@@ -112,6 +140,7 @@
 
     .utm-dash-list-label {
         color: var(--utm-text-secondary);
+        font-weight: 500;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -126,14 +155,17 @@
 
     .utm-dash-list-pct {
         margin-left: 0.375rem;
-        font-size: 0.75rem;
-        font-weight: 400;
-        color: var(--utm-text-subtle);
+        padding: 0.1rem 0.375rem;
+        border-radius: 9999px;
+        background-color: var(--utm-accent-soft);
+        font-size: 0.6875rem;
+        font-weight: 600;
+        color: var(--utm-accent-text);
     }
 
     .utm-dash-track {
-        margin-top: 0.375rem;
-        height: 0.25rem;
+        margin-top: 0.4rem;
+        height: 0.3125rem;
         width: 100%;
         border-radius: 9999px;
         background-color: var(--utm-track-bg);
@@ -143,7 +175,8 @@
     .utm-dash-fill {
         height: 100%;
         border-radius: 9999px;
-        background-color: var(--utm-accent);
+        background: linear-gradient(90deg, var(--utm-accent), var(--utm-accent-end));
+        transition: width 250ms ease;
     }
 
     .utm-dash-empty {
@@ -163,6 +196,7 @@
         padding: 0.5rem 0.75rem;
         width: 100%;
         outline: none;
+        transition: border-color 150ms ease, box-shadow 150ms ease;
     }
 
     .utm-dash-input:focus {
@@ -177,7 +211,8 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background-color: rgba(0, 0, 0, 0.6);
+        background-color: rgba(0, 0, 0, 0.65);
+        backdrop-filter: blur(2px);
         padding: 1rem;
     }
 
@@ -191,7 +226,7 @@
         background-color: var(--utm-modal-bg);
         border: 1px solid var(--utm-border);
         border-radius: 0.75rem;
-        box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.25);
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.4);
     }
 
     .utm-dash-modal-header {
@@ -227,18 +262,23 @@
     }
 
     .utm-dash-table th {
-        padding: 0.75rem 0 0.5rem;
+        padding: 0.75rem 0.5rem 0.5rem;
         border-bottom: 1px solid var(--utm-border);
-        font-size: 0.75rem;
+        font-size: 0.6875rem;
         font-weight: 600;
+        letter-spacing: 0.04em;
         text-transform: uppercase;
         color: var(--utm-text-subtle);
     }
 
     .utm-dash-table td {
-        padding: 0.625rem 0;
+        padding: 0.65rem 0.5rem;
         border-bottom: 1px solid var(--utm-divider);
         color: var(--utm-text-secondary);
+    }
+
+    .utm-dash-table tbody tr:hover td {
+        background-color: var(--utm-row-hover);
     }
 
     .utm-dash-text-right {
@@ -249,7 +289,7 @@
     .utm-heat {
         display: grid;
         grid-template-columns: 3rem repeat(24, minmax(0, 1fr));
-        gap: 3px;
+        gap: 4px;
         min-width: 42rem;
         font-size: 0.6875rem;
         color: var(--utm-text-subtle);
@@ -263,13 +303,19 @@
     .utm-heat-day {
         display: flex;
         align-items: center;
+        font-weight: 500;
         color: var(--utm-text-muted);
     }
 
     .utm-heat-cell {
-        height: 1.25rem;
-        border-radius: 4px;
+        height: 1.35rem;
+        border-radius: 5px;
         background-color: rgba(16, 185, 129, 0.08);
+        transition: transform 120ms ease;
+    }
+
+    .utm-heat-cell:hover {
+        transform: scale(1.12);
     }
 
     .utm-heat-wrap {
@@ -343,8 +389,13 @@
         color: var(--utm-text);
         font-size: 0.75rem;
         font-weight: 500;
-        padding: 0.375rem 0.75rem;
+        padding: 0.4rem 0.8rem;
         cursor: pointer;
+        transition: border-color 150ms ease, background-color 150ms ease;
+    }
+
+    .utm-dash-btn:hover:not(:disabled) {
+        border-color: var(--utm-accent);
     }
 
     .utm-dash-btn:disabled {

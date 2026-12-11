@@ -27,6 +27,7 @@ class TestCase extends Orchestra
         foreach ([
             'create_utm_analytics_tables',
             'add_screen_and_language_to_utm_analytics_sessions',
+            'add_funnels_links_and_custom_params_tables',
         ] as $migration) {
             (include __DIR__."/../database/migrations/{$migration}.php.stub")->up();
         }
@@ -78,5 +79,6 @@ class TestCase extends Orchestra
             'prefix' => '',
         ]);
         $app['config']->set('utm-analytics.queue.enabled', false);
+        $app['config']->set('utm-analytics.cache_ttl', 0);
     }
 }

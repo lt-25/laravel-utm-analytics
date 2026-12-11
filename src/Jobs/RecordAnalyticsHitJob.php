@@ -52,6 +52,7 @@ class RecordAnalyticsHitJob implements ShouldQueue
                 'browser' => $this->payload['browser'] ?? 'Unknown',
                 'device' => $this->payload['device'] ?? 'Unknown',
                 'language' => $this->payload['language'] ?? null,
+                'custom_params' => $this->payload['custom_params'] ?? null,
                 'page_views_count' => 1,
                 'duration_seconds' => 0,
                 'started_at' => $occurredAt,
@@ -72,6 +73,11 @@ class RecordAnalyticsHitJob implements ShouldQueue
 
             if ($session->language === null && ! empty($this->payload['language'])) {
                 $updates['language'] = $this->payload['language'];
+            }
+
+            if (! empty($this->payload['custom_params']) && is_array($this->payload['custom_params'])) {
+                $existing = is_array($session->custom_params) ? $session->custom_params : [];
+                $updates['custom_params'] = array_merge($existing, $this->payload['custom_params']);
             }
 
             if ($session->utm_source === null && ! empty($this->payload['utm_source'])) {

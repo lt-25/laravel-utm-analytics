@@ -6,11 +6,14 @@ use Filament\Contracts\Plugin;
 use Filament\Panel;
 use Filament\Support\Facades\FilamentView;
 use Filament\View\PanelsRenderHook;
+use Lt25\UtmAnalytics\Filament\Pages\AnalyticsSettingsPage;
 use Lt25\UtmAnalytics\Filament\Pages\AudienceAndTechPage;
 use Lt25\UtmAnalytics\Filament\Pages\EventsAndGoalsPage;
+use Lt25\UtmAnalytics\Filament\Pages\FunnelsPage;
 use Lt25\UtmAnalytics\Filament\Pages\PagesAndReferrersPage;
 use Lt25\UtmAnalytics\Filament\Pages\UtmAnalyticsDashboard;
 use Lt25\UtmAnalytics\Filament\Pages\UtmAttributionPage;
+use Lt25\UtmAnalytics\Filament\Pages\UtmBuilderPage;
 
 class UtmAnalyticsPlugin implements Plugin
 {
@@ -48,6 +51,9 @@ class UtmAnalyticsPlugin implements Plugin
             PagesAndReferrersPage::class,
             EventsAndGoalsPage::class,
             AudienceAndTechPage::class,
+            AnalyticsSettingsPage::class,
+            FunnelsPage::class,
+            UtmBuilderPage::class,
         ]);
     }
 
@@ -64,6 +70,9 @@ class UtmAnalyticsPlugin implements Plugin
                 PagesAndReferrersPage::class,
                 EventsAndGoalsPage::class,
                 AudienceAndTechPage::class,
+                AnalyticsSettingsPage::class,
+                FunnelsPage::class,
+                UtmBuilderPage::class,
             ],
         );
     }

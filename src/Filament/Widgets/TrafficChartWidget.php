@@ -18,49 +18,67 @@ class TrafficChartWidget extends ChartWidget
 
     protected ?string $maxHeight = '18rem';
 
-    /** Line/bar toggle. Filament renders this as a dropdown in the widget header. */
+    /** Line/bar toggle with optional previous-period comparison overlay. */
     public ?string $filter = 'line';
 
     protected function getFilters(): ?array
     {
         return [
             'line' => 'Line',
+            'line_compare' => 'Line (compare previous)',
             'bar' => 'Bar',
+            'bar_compare' => 'Bar (compare previous)',
         ];
     }
 
     protected function getType(): string
     {
-        return $this->filter === 'bar' ? 'bar' : 'line';
+        return str_starts_with((string) $this->filter, 'bar') ? 'bar' : 'line';
     }
 
     protected function getData(): array
     {
-        $series = app(AnalyticsQueryService::class)->getTimeSeries(
-            DateRange::fromFilters($this->pageFilters),
-            AnalyticsFilter::fromArray($this->pageFilters),
-        );
+        $range = DateRange::fromFilters($this->pageFilters);
+        $utmFilter = AnalyticsFilter::fromArray($this->pageFilters);
+        $queries = app(AnalyticsQueryService::class);
+        $series = $queries->getTimeSeries($range, $utmFilter);
         $isLine = $this->getType() === 'line';
+        $compare = str_ends_with((string) $this->filter, '_compare');
+
+        $datasets = [
+            [
+                'label' => 'Unique visitors',
+                'data' => $series['visitors'],
+                'borderColor' => '#10b981',
+                'backgroundColor' => $isLine ? 'rgba(16, 185, 129, 0.15)' : 'rgba(16, 185, 129, 0.75)',
+                'fill' => $isLine,
+                'tension' => 0.3,
+            ],
+            [
+                'label' => 'Page views',
+                'data' => $series['page_views'],
+                'borderColor' => '#6366f1',
+                'backgroundColor' => $isLine ? 'rgba(99, 102, 241, 0.10)' : 'rgba(99, 102, 241, 0.6)',
+                'fill' => false,
+                'tension' => 0.3,
+            ],
+        ];
+
+        if ($compare) {
+            $previous = $queries->getTimeSeries($range->previousPeriod(), $utmFilter);
+            $datasets[] = [
+                'label' => 'Previous period visitors',
+                'data' => array_slice(array_pad($previous['visitors'], count($series['labels']), 0), 0, count($series['labels'])),
+                'borderColor' => '#9ca3af',
+                'backgroundColor' => 'rgba(156, 163, 175, 0.25)',
+                'borderDash' => [5, 5],
+                'fill' => false,
+                'tension' => 0.3,
+            ];
+        }
 
         return [
-            'datasets' => [
-                [
-                    'label' => 'Unique visitors',
-                    'data' => $series['visitors'],
-                    'borderColor' => '#10b981',
-                    'backgroundColor' => $isLine ? 'rgba(16, 185, 129, 0.15)' : 'rgba(16, 185, 129, 0.75)',
-                    'fill' => $isLine,
-                    'tension' => 0.3,
-                ],
-                [
-                    'label' => 'Page views',
-                    'data' => $series['page_views'],
-                    'borderColor' => '#6366f1',
-                    'backgroundColor' => $isLine ? 'rgba(99, 102, 241, 0.10)' : 'rgba(99, 102, 241, 0.6)',
-                    'fill' => false,
-                    'tension' => 0.3,
-                ],
-            ],
+            'datasets' => $datasets,
             'labels' => $series['labels'],
         ];
     }

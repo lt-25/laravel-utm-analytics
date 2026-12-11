@@ -140,6 +140,91 @@ class UtmAnalyticsManager
         return $this->queryService->getWeekdayHeatmap($this->resolveRange($range), $filter);
     }
 
+    /**
+     * Builds a URL with standard UTM parameters and optional custom query parameters.
+     *
+     * @param  array<string, string|null>  $utm
+     * @param  array<string, string|null>  $customParams
+     */
+    public function buildUrl(string $baseUrl, array $utm = [], array $customParams = []): string
+    {
+        $baseUrl = trim($baseUrl);
+
+        if ($baseUrl === '') {
+            return '';
+        }
+
+        $parts = parse_url($baseUrl) ?: [];
+        $existingQuery = [];
+
+        if (! empty($parts['query'])) {
+            parse_str($parts['query'], $existingQuery);
+        }
+
+        $params = $existingQuery;
+
+        foreach (['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'] as $key) {
+            $value = isset($utm[$key]) ? trim((string) $utm[$key]) : '';
+
+            if ($value !== '') {
+                $params[$key] = $value;
+            }
+        }
+
+        foreach ($customParams as $key => $value) {
+            $cleanKey = trim((string) $key);
+            $cleanValue = trim((string) $value);
+
+            if ($cleanKey !== '' && $cleanValue !== '') {
+                $params[$cleanKey] = $cleanValue;
+            }
+        }
+
+        $cleanBase = explode('?', explode('#', $baseUrl)[0])[0];
+        $fragment = isset($parts['fragment']) && $parts['fragment'] !== '' ? '#'.$parts['fragment'] : '';
+
+        if ($params === []) {
+            return $cleanBase.$fragment;
+        }
+
+        return $cleanBase.'?'.http_build_query($params).$fragment;
+    }
+
+    /**
+     * @param  list<array{type: string, value: string, label?: string}>  $steps
+     * @return list<array{label: string, type: string, value: string, visitors: int, conversion_rate: float, step_rate: float, drop_off: float}>
+     */
+    public function getFunnel(array $steps, DateRange|string $range = 'past_7_days', ?AnalyticsFilter $filter = null): array
+    {
+        return $this->queryService->getFunnel($steps, $this->resolveRange($range), $filter);
+    }
+
+    /**
+     * @return Collection<int, array{label: string, visitors: int, conversions: int, conversion_rate: float}>
+     */
+    public function getConversionAttribution(
+        DateRange|string $range = 'past_7_days',
+        string $eventName = '',
+        string $dimension = 'utm_source',
+        int $limit = 15,
+        ?AnalyticsFilter $filter = null,
+    ): Collection {
+        return $this->queryService->getConversionAttribution($this->resolveRange($range), $eventName, $dimension, $limit, $filter);
+    }
+
+    /**
+     * @return Collection<int, array{label: string, count: int}>
+     */
+    public function getEventMetaBreakdown(
+        DateRange|string $range = 'past_7_days',
+        string $eventName = '',
+        string $metaKey = '',
+        int $limit = 15,
+        ?AnalyticsFilter $filter = null,
+    ): Collection {
+        return $this->queryService->getEventMetaBreakdown($this->resolveRange($range), $eventName, $metaKey, $limit, $filter);
+    }
+
     protected function resolveRange(DateRange|string $range): DateRange
     {
         return $range instanceof DateRange ? $range : DateRange::fromPreset($range);

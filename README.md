@@ -244,6 +244,18 @@ If you don't re-publish, the package uses its built-in defaults for these option
 
 Run `composer update lt-25/laravel-utm-analytics`. No migration or re-publish is needed. This release fixes duplicate beacon events on pages that use Livewire's `wire:navigate`. If you added the beacon to your layout on v1.1.0, the fix applies automatically.
 
+### From v1.2.x to v1.3.0
+
+v1.3.0 adds **Conversion Funnels**, **UTM Link Builder** (with custom query params), **UTM Conversion Attribution**, **Event Metadata filtering**, **Query Caching (`cache_ttl`)**, **Live Stats Auto-Refresh (`polling_interval`)**, and **Chart Period Comparison**.
+
+Publish and run the new migration (creates `utm_analytics_funnels`, `utm_analytics_links`, and adds `custom_params` to `utm_analytics_sessions`):
+
+```bash
+composer update lt-25/laravel-utm-analytics
+php artisan vendor:publish --tag="utm-analytics-migrations"
+php artisan migrate
+```
+
 ---
 
 ## Data Pruning

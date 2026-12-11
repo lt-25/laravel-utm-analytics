@@ -13,6 +13,13 @@ class TrafficStatsWidget extends StatsOverviewWidget
 {
     use InteractsWithPageFilters;
 
+    protected function getPollingInterval(): ?string
+    {
+        $interval = config('utm-analytics.polling_interval', '30s');
+
+        return is_string($interval) && $interval !== '' ? $interval : null;
+    }
+
     protected function getStats(): array
     {
         $range = DateRange::fromFilters($this->pageFilters);

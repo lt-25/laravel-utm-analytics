@@ -95,8 +95,33 @@ return [
     |--------------------------------------------------------------------------
     | Dashboard Cache TTL (Seconds)
     |--------------------------------------------------------------------------
+    |
+    | Set to 0 to disable query caching.
+    |
     */
     'cache_ttl' => env('UTM_ANALYTICS_CACHE_TTL', 60),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Live Stats Auto-Refresh Interval
+    |--------------------------------------------------------------------------
+    |
+    | Polling interval for the TrafficStatsWidget ("Active Now"). Set to null
+    | to disable auto-refresh.
+    |
+    */
+    'polling_interval' => env('UTM_ANALYTICS_POLLING_INTERVAL', '30s'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Custom Query Parameters to Track
+    |--------------------------------------------------------------------------
+    |
+    | Extra URL query parameters (besides utm_*) to capture into
+    | sessions.custom_params. Use ['*'] to capture all non-sensitive params.
+    |
+    */
+    'tracked_query_params' => ['ref', 'gclid', 'fbclid'],
 
     /*
     |--------------------------------------------------------------------------

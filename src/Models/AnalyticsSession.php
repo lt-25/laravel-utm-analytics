@@ -22,6 +22,7 @@ class AnalyticsSession extends Model
         return [
             'page_views_count' => 'integer',
             'duration_seconds' => 'integer',
+            'custom_params' => 'array',
             'started_at' => 'datetime',
             'ended_at' => 'datetime',
         ];

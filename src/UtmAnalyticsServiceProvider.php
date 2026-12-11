@@ -63,6 +63,7 @@ class UtmAnalyticsServiceProvider extends ServiceProvider
         return [
             __DIR__.'/../database/migrations/create_utm_analytics_tables.php.stub' => 'create_utm_analytics_tables',
             __DIR__.'/../database/migrations/add_screen_and_language_to_utm_analytics_sessions.php.stub' => 'add_screen_and_language_to_utm_analytics_sessions',
+            __DIR__.'/../database/migrations/add_funnels_links_and_custom_params_tables.php.stub' => 'add_funnels_links_and_custom_params_tables',
         ];
     }
 

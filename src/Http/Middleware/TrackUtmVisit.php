@@ -45,6 +45,7 @@ class TrackUtmVisit
             'utm_campaign' => $this->cleanParam($request->query('utm_campaign')),
             'utm_term' => $this->cleanParam($request->query('utm_term')),
             'utm_content' => $this->cleanParam($request->query('utm_content')),
+            'custom_params' => $this->extractCustomParams($request),
             'country' => $this->detectCountry($request),
             'os' => $parsedUa['os'],
             'browser' => $parsedUa['browser'],
@@ -176,6 +177,50 @@ class TrackUtmVisit
         $trimmed = trim($value);
 
         return $trimmed === '' ? null : Str::limit($trimmed, 255, '');
+    }
+
+    /**
+     * Captures configured custom query parameters (e.g. ref, gclid, test_param).
+     *
+     * @return array<string, string>|null
+     */
+    protected function extractCustomParams(Request $request): ?array
+    {
+        $configured = (array) config('utm-analytics.tracked_query_params', []);
+
+        if ($configured === []) {
+            return null;
+        }
+
+        $all = $request->query();
+        $captureAll = in_array('*', $configured, true);
+        $ignored = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', '_token', 'password', 'token', 'signature', 'expires'];
+        $allowed = array_map('strtolower', $configured);
+        $result = [];
+
+        foreach ($all as $key => $value) {
+            if (! is_string($key) || $key === '') {
+                continue;
+            }
+
+            $lowerKey = strtolower($key);
+
+            if (in_array($lowerKey, $ignored, true)) {
+                continue;
+            }
+
+            if (! $captureAll && ! in_array($lowerKey, $allowed, true)) {
+                continue;
+            }
+
+            $cleaned = $this->cleanParam($value);
+
+            if ($cleaned !== null) {
+                $result[Str::limit($key, 64, '')] = $cleaned;
+            }
+        }
+
+        return $result !== [] ? $result : null;
     }
 
     /**

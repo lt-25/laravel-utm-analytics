@@ -1,0 +1,58 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        $prefix = (string) config('utm-analytics.table_prefix', 'utm_analytics_');
+
+        if (! Schema::hasColumn($prefix.'sessions', 'custom_params')) {
+            Schema::table($prefix.'sessions', function (Blueprint $table): void {
+                $table->json('custom_params')->nullable()->after('language');
+            });
+        }
+
+        if (! Schema::hasTable($prefix.'funnels')) {
+            Schema::create($prefix.'funnels', function (Blueprint $table): void {
+                $table->id();
+                $table->string('name', 120);
+                $table->json('steps');
+                $table->timestamps();
+            });
+        }
+
+        if (! Schema::hasTable($prefix.'links')) {
+            Schema::create($prefix.'links', function (Blueprint $table): void {
+                $table->id();
+                $table->string('name', 120);
+                $table->string('base_url', 2048);
+                $table->string('utm_source', 255)->nullable();
+                $table->string('utm_medium', 255)->nullable();
+                $table->string('utm_campaign', 255)->nullable();
+                $table->string('utm_term', 255)->nullable();
+                $table->string('utm_content', 255)->nullable();
+                $table->json('custom_params')->nullable();
+                $table->text('generated_url');
+                $table->timestamps();
+            });
+        }
+    }
+
+    public function down(): void
+    {
+        $prefix = (string) config('utm-analytics.table_prefix', 'utm_analytics_');
+
+        Schema::dropIfExists($prefix.'links');
+        Schema::dropIfExists($prefix.'funnels');
+
+        if (Schema::hasColumn($prefix.'sessions', 'custom_params')) {
+            Schema::table($prefix.'sessions', function (Blueprint $table): void {
+                $table->dropColumn('custom_params');
+            });
+        }
+    }
+};

@@ -58,8 +58,30 @@
                         <code class="utm-dash-code" style="font-size: 0.8125rem; color: var(--utm-text);">{{ $previewUrl }}</code>
                         <button
                             type="button"
-                            x-data="{ copied: false }"
-                            x-on:click="navigator.clipboard?.writeText(@js($previewUrl)); copied = true; setTimeout(() => copied = false, 1500)"
+                            x-data="{
+                                copied: false,
+                                async copy() {
+                                    const text = @js($previewUrl);
+                                    try {
+                                        if (navigator.clipboard && window.isSecureContext) {
+                                            await navigator.clipboard.writeText(text);
+                                        } else {
+                                            const el = document.createElement('textarea');
+                                            el.value = text;
+                                            el.setAttribute('readonly', '');
+                                            el.style.position = 'fixed';
+                                            el.style.left = '-9999px';
+                                            document.body.appendChild(el);
+                                            el.select();
+                                            document.execCommand('copy');
+                                            document.body.removeChild(el);
+                                        }
+                                        this.copied = true;
+                                        setTimeout(() => this.copied = false, 1500);
+                                    } catch (e) {}
+                                }
+                            }"
+                            x-on:click="copy()"
                             class="utm-dash-btn"
                             x-text="copied ? 'Copied!' : 'Copy'"
                         >
@@ -91,8 +113,30 @@
                                     <td class="utm-dash-text-right" style="white-space: nowrap;">
                                         <button
                                             type="button"
-                                            x-data="{ copied: false }"
-                                            x-on:click="navigator.clipboard?.writeText(@js($link->generated_url)); copied = true; setTimeout(() => copied = false, 1500)"
+                                            x-data="{
+                                                copied: false,
+                                                async copy() {
+                                                    const text = @js($link->generated_url);
+                                                    try {
+                                                        if (navigator.clipboard && window.isSecureContext) {
+                                                            await navigator.clipboard.writeText(text);
+                                                        } else {
+                                                            const el = document.createElement('textarea');
+                                                            el.value = text;
+                                                            el.setAttribute('readonly', '');
+                                                            el.style.position = 'fixed';
+                                                            el.style.left = '-9999px';
+                                                            document.body.appendChild(el);
+                                                            el.select();
+                                                            document.execCommand('copy');
+                                                            document.body.removeChild(el);
+                                                        }
+                                                        this.copied = true;
+                                                        setTimeout(() => this.copied = false, 1500);
+                                                    } catch (e) {}
+                                                }
+                                            }"
+                                            x-on:click="copy()"
                                             class="utm-dash-btn"
                                             x-text="copied ? 'Copied!' : 'Copy'"
                                         >

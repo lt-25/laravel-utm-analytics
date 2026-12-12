@@ -48,8 +48,11 @@ it('renders the traffic chart and switches between line and bar', function (): v
     Livewire::test(TrafficChartWidget::class, ['pageFilters' => ['preset' => 'today']])
         ->assertOk()
         ->assertSet('filter', 'line')
+        ->assertSeeHtml('data-chart-type="line"')
         ->set('filter', 'bar')
-        ->assertOk();
+        ->assertSet('filter', 'bar')
+        ->assertSeeHtml('data-chart-type="bar"')
+        ->assertDontSeeHtml('data-chart-type="line"');
 });
 
 it('switches UTM tabs and shows the expandable modal with search', function (): void {

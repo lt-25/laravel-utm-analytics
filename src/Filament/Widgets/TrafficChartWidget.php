@@ -12,6 +12,8 @@ class TrafficChartWidget extends ChartWidget
 {
     use InteractsWithPageFilters;
 
+    protected string $view = 'utm-analytics::filament.widgets.traffic-chart';
+
     protected ?string $heading = 'Traffic trend';
 
     protected int|string|array $columnSpan = 'full';
@@ -34,6 +36,13 @@ class TrafficChartWidget extends ChartWidget
     protected function getType(): string
     {
         return str_starts_with((string) $this->filter, 'bar') ? 'bar' : 'line';
+    }
+
+    public function updatedFilter(): void
+    {
+        // Drop cached datasets so the remounted Chart.js instance gets fresh bar/line styles.
+        $this->cachedData = null;
+        $this->dataChecksum = $this->generateDataChecksum();
     }
 
     protected function getData(): array

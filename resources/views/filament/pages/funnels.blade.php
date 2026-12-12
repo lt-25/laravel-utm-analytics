@@ -37,6 +37,11 @@
             </div>
 
             @if ($selectedFunnel && $report !== [])
+                <p class="utm-dash-muted" style="margin: 0 0 0.75rem;">
+                    Event steps count unique visitors who fired that exact event name
+                    (see <strong>Events &amp; Goals</strong> for names like <code>user_registered</code> / <code>jobs_applied</code>).
+                    Later steps only count visitors who also completed every previous step.
+                </p>
                 <div class="utm-dash-list">
                     @foreach ($report as $index => $step)
                         <div>
@@ -58,6 +63,12 @@
                             <div class="utm-dash-track" style="height: 0.5rem;">
                                 <div class="utm-dash-fill" style="width: {{ min(100, $step['conversion_rate']) }}%"></div>
                             </div>
+                            @if ($step['visitors'] === 0 && $step['type'] === 'event')
+                                <p class="utm-dash-muted" style="margin: 0.25rem 0 0;">
+                                    No visitors matched event <code>{{ $step['value'] }}</code> in this range.
+                                    Confirm the name matches Events &amp; Goals exactly.
+                                </p>
+                            @endif
                         </div>
                     @endforeach
                 </div>
@@ -88,7 +99,7 @@
                         <input
                             type="text"
                             wire:model="steps.{{ $index }}.value"
-                            placeholder="{{ ($step['type'] ?? 'path') === 'event' ? 'e.g. signup_completed' : 'e.g. /pricing' }}"
+                            placeholder="{{ ($step['type'] ?? 'path') === 'event' ? 'e.g. user_registered' : 'e.g. /pricing' }}"
                             class="utm-dash-input"
                         />
                         <input

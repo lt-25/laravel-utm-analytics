@@ -56,6 +56,22 @@ it('builds UTM URLs with standard and custom query parameters', function (): voi
     expect($url)->toBe('https://example.com/pricing?utm_source=instagram&utm_medium=social&utm_campaign=spring&test_param=google');
 });
 
+it('matches funnel event steps case-insensitively by exact event name', function (): void {
+    $session = makeAnalyticsSession('case_evt', ['visitor_hash' => 'v_case']);
+    AnalyticsEvent::create([
+        'session_id' => $session->id,
+        'name' => 'jobs_applied',
+        'occurred_at' => now(),
+    ]);
+
+    $funnel = UtmAnalytics::getFunnel([
+        ['type' => 'event', 'value' => 'Jobs_Applied', 'label' => 'Applied'],
+    ], 'today');
+
+    expect($funnel)->toHaveCount(1)
+        ->and($funnel[0]['visitors'])->toBe(1);
+});
+
 it('computes generic multi-step conversion funnels with drop-off rates', function (): void {
     $s1 = makeAnalyticsSession('f1', ['visitor_hash' => 'v1']);
     $s2 = makeAnalyticsSession('f2', ['visitor_hash' => 'v2']);

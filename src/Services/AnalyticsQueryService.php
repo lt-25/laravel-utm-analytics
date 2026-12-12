@@ -725,7 +725,8 @@ class AnalyticsQueryService
             $query = AnalyticsEvent::query()
                 ->join($sessionsTable, "{$eventsTable}.session_id", '=', "{$sessionsTable}.id")
                 ->whereBetween("{$eventsTable}.occurred_at", [$range->start, $range->end])
-                ->where("{$eventsTable}.name", $value);
+                // Exact event names are case-insensitive so "Jobs_Applied" still matches "jobs_applied".
+                ->whereRaw("LOWER({$eventsTable}.name) = ?", [strtolower($value)]);
 
             $this->applyJoinedSessionFilter($query, $sessionsTable, $filter);
 

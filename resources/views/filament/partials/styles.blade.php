@@ -61,6 +61,91 @@
         gap: 0.75rem;
     }
 
+    .utm-dash-head-actions {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .utm-dash-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        max-width: 16rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        background-color: var(--utm-accent-soft);
+        border: 1px solid transparent;
+        border-radius: 9999px;
+        color: var(--utm-accent-text);
+        cursor: pointer;
+        font-size: 0.75rem;
+        font-weight: 600;
+        padding: 0.25rem 0.65rem;
+        transition: border-color 150ms ease, background-color 150ms ease;
+    }
+
+    .utm-dash-chip:hover {
+        border-color: var(--utm-accent);
+    }
+
+    .utm-dash-filter-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.35rem;
+        height: 1.35rem;
+        margin-right: 0.35rem;
+        padding: 0;
+        border: 0;
+        border-radius: 0.375rem;
+        background: transparent;
+        color: var(--utm-accent-text);
+        cursor: pointer;
+        opacity: 0;
+        pointer-events: none;
+        vertical-align: middle;
+        transition: opacity 120ms ease, background-color 120ms ease;
+    }
+
+    .utm-dash-filter-btn svg {
+        width: 0.95rem;
+        height: 0.95rem;
+    }
+
+    .utm-dash-filter-btn--visible,
+    .utm-dash-list-item--filterable:hover .utm-dash-filter-btn,
+    .utm-dash-list-item--active .utm-dash-filter-btn,
+    .utm-dash-filter-btn:focus-visible {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    .utm-dash-filter-btn:hover,
+    .utm-dash-filter-btn:focus-visible {
+        background-color: var(--utm-accent-soft);
+        outline: none;
+    }
+
+    .utm-dash-list-item--active {
+        background-color: var(--utm-row-hover);
+        box-shadow: inset 2px 0 0 var(--utm-accent);
+    }
+
+    .utm-dash-table-row--active td {
+        background-color: var(--utm-row-hover);
+    }
+
+    /* Always show filter controls on touch devices (no reliable hover). */
+    @media (hover: none) {
+        .utm-dash-filter-btn {
+            opacity: 0.85;
+            pointer-events: auto;
+        }
+    }
+
     .utm-dash-tabs {
         display: inline-flex;
         flex-wrap: wrap;

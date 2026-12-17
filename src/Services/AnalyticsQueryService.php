@@ -72,36 +72,35 @@ class AnalyticsQueryService
     }
 
     /**
-     * Distinct UTM sources and campaigns available in the given range for filter dropdowns.
+     * Distinct UTM values available in the given range for filter dropdowns.
      *
-     * @return array{sources: array<string, string>, campaigns: array<string, string>}
+     * @return array{sources: array<string, string>, mediums: array<string, string>, campaigns: array<string, string>}
      */
     public function getFilterOptions(DateRange $range): array
     {
-        $sources = AnalyticsSession::query()
-            ->whereBetween('started_at', [$range->start, $range->end])
-            ->whereNotNull('utm_source')
-            ->where('utm_source', '!=', '')
-            ->distinct()
-            ->orderBy('utm_source')
-            ->limit(100)
-            ->pluck('utm_source', 'utm_source')
-            ->all();
-
-        $campaigns = AnalyticsSession::query()
-            ->whereBetween('started_at', [$range->start, $range->end])
-            ->whereNotNull('utm_campaign')
-            ->where('utm_campaign', '!=', '')
-            ->distinct()
-            ->orderBy('utm_campaign')
-            ->limit(100)
-            ->pluck('utm_campaign', 'utm_campaign')
-            ->all();
-
         return [
-            'sources' => $sources,
-            'campaigns' => $campaigns,
+            'sources' => $this->distinctUtmValues($range, 'utm_source'),
+            'mediums' => $this->distinctUtmValues($range, 'utm_medium'),
+            'campaigns' => $this->distinctUtmValues($range, 'utm_campaign'),
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function distinctUtmValues(DateRange $range, string $column): array
+    {
+        $values = AnalyticsSession::query()
+            ->whereBetween('started_at', [$range->start, $range->end])
+            ->whereNotNull($column)
+            ->where($column, '!=', '')
+            ->distinct()
+            ->orderBy($column)
+            ->limit(100)
+            ->pluck($column, $column)
+            ->all();
+
+        return [AnalyticsFilter::UNKNOWN => 'Unknown'] + $values;
     }
 
     /**
@@ -544,15 +543,7 @@ class AnalyticsQueryService
                 ->limit($limit);
 
             if ($filter !== null && ! $filter->isEmpty()) {
-                if ($filter->utmSource !== null) {
-                    $conversionsQuery->where("{$sessionsTable}.utm_source", $filter->utmSource);
-                }
-                if ($filter->utmMedium !== null) {
-                    $conversionsQuery->where("{$sessionsTable}.utm_medium", $filter->utmMedium);
-                }
-                if ($filter->utmCampaign !== null) {
-                    $conversionsQuery->where("{$sessionsTable}.utm_campaign", $filter->utmCampaign);
-                }
+                $filter->applyToJoinedSessions($conversionsQuery, $sessionsTable);
             }
 
             return $conversionsQuery->get()->map(function ($row) use ($visitorsByLabel): array {
@@ -755,17 +746,7 @@ class AnalyticsQueryService
             return;
         }
 
-        if ($filter->utmSource !== null) {
-            $query->where("{$sessionsTable}.utm_source", $filter->utmSource);
-        }
-
-        if ($filter->utmMedium !== null) {
-            $query->where("{$sessionsTable}.utm_medium", $filter->utmMedium);
-        }
-
-        if ($filter->utmCampaign !== null) {
-            $query->where("{$sessionsTable}.utm_campaign", $filter->utmCampaign);
-        }
+        $filter->applyToJoinedSessions($query, $sessionsTable);
     }
 
     /**

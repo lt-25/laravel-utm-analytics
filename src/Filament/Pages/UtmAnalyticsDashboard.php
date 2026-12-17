@@ -6,11 +6,13 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
 use Filament\Pages\Dashboard;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\Support\Htmlable;
+use Livewire\Attributes\On;
 use Lt25\UtmAnalytics\Filament\UtmAnalyticsPlugin;
 use Lt25\UtmAnalytics\Filament\Widgets\EventsConversionsWidget;
 use Lt25\UtmAnalytics\Filament\Widgets\GeoWidget;
@@ -88,7 +90,7 @@ class UtmAnalyticsDashboard extends Dashboard
     public function filtersForm(Schema $schema): Schema
     {
         return $schema
-            ->columns(['default' => 1, 'md' => 3])
+            ->columns(['default' => 1, 'md' => 2, 'xl' => 4])
             ->components([
                 Select::make('preset')
                     ->label('Date range')
@@ -111,6 +113,13 @@ class UtmAnalyticsDashboard extends Dashboard
                     ->searchable()
                     ->native(false)
                     ->live(),
+                Select::make('utm_medium')
+                    ->label('UTM medium')
+                    ->placeholder('All mediums')
+                    ->options(fn (): array => app(AnalyticsQueryService::class)->getFilterOptions($this->getAnalyticsRange())['mediums'])
+                    ->searchable()
+                    ->native(false)
+                    ->live(),
                 Select::make('utm_campaign')
                     ->label('UTM campaign')
                     ->placeholder('All campaigns')
@@ -119,6 +128,63 @@ class UtmAnalyticsDashboard extends Dashboard
                     ->native(false)
                     ->live(),
             ]);
+    }
+
+    /**
+     * Apply a single UTM dimension from the breakdown widget (click-to-filter).
+     * Date range is preserved; other UTM dimensions are cleared for a clean drill-down.
+     */
+    #[On('utm-analytics-apply-utm-filter')]
+    public function applyUtmFilter(string $dimension, string $value): void
+    {
+        $allowed = ['utm_source', 'utm_medium', 'utm_campaign'];
+
+        if (! in_array($dimension, $allowed, true) || $value === '') {
+            return;
+        }
+
+        $filters = $this->filters ?? [];
+
+        foreach ($allowed as $key) {
+            $filters[$key] = null;
+        }
+
+        $filters[$dimension] = $value;
+        $this->filters = $filters;
+
+        if (method_exists($this, 'getFiltersForm')) {
+            $this->getFiltersForm()->fill($this->filters);
+        }
+
+        $this->updatedFilters();
+
+        Notification::make()
+            ->title('Filter applied')
+            ->body(sprintf(
+                '%s = %s',
+                str_replace('utm_', '', $dimension),
+                AnalyticsFilter::labelFromValue($value) ?? $value,
+            ))
+            ->success()
+            ->send();
+    }
+
+    #[On('utm-analytics-clear-utm-filters')]
+    public function clearUtmFilters(): void
+    {
+        $filters = $this->filters ?? [];
+
+        foreach (['utm_source', 'utm_medium', 'utm_campaign'] as $key) {
+            $filters[$key] = null;
+        }
+
+        $this->filters = $filters;
+
+        if (method_exists($this, 'getFiltersForm')) {
+            $this->getFiltersForm()->fill($this->filters);
+        }
+
+        $this->updatedFilters();
     }
 
     public function getAnalyticsRange(): DateRange

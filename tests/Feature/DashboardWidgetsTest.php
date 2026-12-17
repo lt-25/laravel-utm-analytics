@@ -66,6 +66,31 @@ it('switches UTM tabs and shows the expandable modal with search', function (): 
         ->assertSee('No matching UTM records.');
 });
 
+it('dispatches click-to-filter events from the UTM breakdown widget', function (): void {
+    Livewire::test(UtmBreakdownWidget::class, ['pageFilters' => ['preset' => 'today']])
+        ->assertSeeHtml('utm-dash-filter-btn')
+        ->call('applyUtmFilter', 'aiefl_0712_wp')
+        ->assertDispatched('utm-analytics-apply-utm-filter', dimension: 'utm_source', value: 'aiefl_0712_wp')
+        ->call('clearUtmFilters')
+        ->assertDispatched('utm-analytics-clear-utm-filters');
+});
+
+it('applies and clears UTM filters on the dashboard from drill-down events', function (): void {
+    Livewire::test(UtmAnalyticsDashboard::class)
+        ->set('filters.preset', 'today')
+        ->call('applyUtmFilter', 'utm_source', 'aiefl_0712_wp')
+        ->assertSet('filters.utm_source', 'aiefl_0712_wp')
+        ->assertSet('filters.utm_medium', null)
+        ->assertSet('filters.utm_campaign', null)
+        ->call('applyUtmFilter', 'utm_medium', 'whatsapp')
+        ->assertSet('filters.utm_medium', 'whatsapp')
+        ->assertSet('filters.utm_source', null)
+        ->call('clearUtmFilters')
+        ->assertSet('filters.utm_source', null)
+        ->assertSet('filters.utm_medium', null)
+        ->assertSet('filters.utm_campaign', null);
+});
+
 it('switches pages to hostname and referrers to channels', function (): void {
     Livewire::test(PagesWidget::class, ['pageFilters' => ['preset' => 'today']])
         ->set('pagesTab', 'hostname')
